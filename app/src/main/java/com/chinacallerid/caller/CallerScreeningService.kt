@@ -29,10 +29,13 @@ class CallerScreeningService : CallScreeningService() {
         // supports API 26+, so older devices must still pass calls through without
         // touching this newer getter; caller-region lookup is simply unavailable there.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-        if (details.callDirection != Call.Details.DIRECTION_INCOMING) return
+        if (!CallerScreeningPolicy.shouldLookupCallerRegion(
+                Build.VERSION.SDK_INT, details.callDirection
+            )
+        ) return
 
         // Only interpret telephone URIs as phone numbers. SIP and other handles are
-            // deliberately ignored after the call has already been passed through.
+        // deliberately ignored after the call has already been passed through.
         val number = CallerHandleParser.phoneNumber(
             details.handle?.scheme,
             details.handle?.schemeSpecificPart
