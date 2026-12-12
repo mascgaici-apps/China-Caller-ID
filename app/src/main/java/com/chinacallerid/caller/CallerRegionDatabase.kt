@@ -95,10 +95,10 @@ class CallerRegionDatabase private constructor(context: Context) :
                 if (line.isBlank()) continue
                 val fields = PhonePrefixCsvParser.parse(line)
                     ?: error("Malformed caller-region CSV at line $lineNumber")
-                check(fields[0].length == 7 && fields[0].all(Char::isDigit)) {
+                check(fields[0].length == 7 && fields[0].all { it in '0'..'9' }) {
                     "Invalid phone prefix at line $lineNumber"
                 }
-                check(fields.drop(1).all { it.isNotBlank() }) {
+                check(fields[1].isNotBlank() && fields[2].isNotBlank() && fields[3].isNotBlank()) {
                     "Missing caller-region field at line $lineNumber"
                 }
                 insert.clearBindings()
@@ -133,7 +133,7 @@ class CallerRegionDatabase private constructor(context: Context) :
         private const val DB_NAME = "caller_regions.db"
         private const val DB_VERSION = 3
         private const val ASSET_NAME = "phone_prefixes.csv"
-        private const val MIN_EXPECTED_ROWS = 100_000
+        private const val MIN_EXPECTED_ROWS = 500_000
         private const val CSV_HEADER = "prefix,province,city,carrier,virtual_operator"
 
         @Volatile private var instance: CallerRegionDatabase? = null
