@@ -3,7 +3,8 @@
 Android app for mainland-China caller-region lookup and Samsung SM-F731N / China Unicom 5G diagnostics.
 
 ## Modules
-- Caller ID: Android CallScreeningService integration (keeps Samsung Phone as the default dialer), a local SQLite prefix database, and a notification containing the matched region. Calls are always passed through.
+- Caller ID: local SQLite prefix lookup and optional CallScreeningService notification fallback. Calls are always passed through.
+- Visible region overlay (in development): an opt-in AccessibilityService reads visible number text and screen bounds in supported dialer, in-call, contacts, and messaging screens, then draws non-touchable translucent labels above those apps. It does not modify Samsung Phone's internal layout. Compatibility with the target Samsung firmware is not yet device-verified.
 - 5G diagnostics: best-effort device/build/SIM/network observations through public Android APIs, plus the published SM-F731N NR band profile. It does not claim to unlock modem bands, edit CSC, or force NR modes.
 
 ## Offline phone-prefix data
