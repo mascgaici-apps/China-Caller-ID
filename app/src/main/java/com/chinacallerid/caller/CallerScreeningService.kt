@@ -81,7 +81,9 @@ class CallerScreeningService : CallScreeningService() {
     companion object {
         private const val TAG = "ChinaCallerID"
         private const val CHANNEL_ID = "caller_region"
-        private val nextNotificationId = AtomicInteger(1001)
+        // Seed from wall-clock time so a process restart is unlikely to reuse IDs
+        // belonging to notifications that are still visible from the previous process.
+        private val nextNotificationId = AtomicInteger((System.currentTimeMillis() and 0x7fffffff).toInt())
 
         // A bounded queue prevents an unusual burst of calls from growing memory forever.
         // AbortPolicy is intentional: rejection is handled above without blocking telecom.
