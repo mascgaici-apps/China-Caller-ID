@@ -27,7 +27,6 @@ class CallerRegionDatabase internal constructor(
     private val assetStreamProvider: () -> InputStream
 ) : SQLiteOpenHelper(context.applicationContext, databaseName, null, DB_VERSION) {
 
-    private val appContext = context.applicationContext
 
     @Volatile
     private var validated = false

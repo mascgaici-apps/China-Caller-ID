@@ -2,7 +2,6 @@ package com.chinacallerid.caller
 
 import android.content.Context
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,7 +61,9 @@ class CallerRegionDatabaseImportTest {
                 assertTrue(cursor.moveToFirst())
                 assertEquals("bundled", cursor.getString(0))
             }
-            assertFalse(context.deleteDatabase(databaseName).not())
+            val lookup = retryHelper.lookup("13800138000")
+            assertEquals("广东省", lookup?.province)
+            assertEquals("深圳市", lookup?.city)
         } finally {
             retryHelper.close()
             context.deleteDatabase(databaseName)
