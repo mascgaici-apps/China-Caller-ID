@@ -30,4 +30,14 @@ class NetworkDiagnosticsTest {
     @Test fun missingDisplayInfoIsNotTreatedAsNoFiveG() {
         assertTrue(NetworkDiagnostics.overrideNetworkTypeLabel(null).contains("尚未取得"))
     }
+    @Test fun reportIncludesRadioAndDualSimSummaryWithoutIdentifiers() {
+        val report = NetworkDiagnostics.buildReport(
+            "SM-F731N", "samsung", "16", "test", 13,
+            "China Unicom", "China Unicom", true, 13, 3,
+            "SIM 卡槽 1：China Unicom\\n默认移动数据卡：是", "baseband-test"
+        )
+        assertTrue(report.contains("基带版本：baseband-test"))
+        assertTrue(report.contains("默认移动数据卡：是"))
+        assertTrue(report.contains("SIM 卡与默认数据卡"))
+    }
 }
