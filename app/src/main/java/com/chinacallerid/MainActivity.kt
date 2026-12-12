@@ -342,7 +342,8 @@ class MainActivity : Activity() {
                 setDescription("正在下载正式签名更新包")
                 setMimeType("application/vnd.android.package-archive")
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                setDestinationInExternalPublicDir(
+                setDestinationInExternalFilesDir(
+                    this@MainActivity,
                     Environment.DIRECTORY_DOWNLOADS,
                     "China-Caller-ID-${release.versionName}.apk"
                 )
