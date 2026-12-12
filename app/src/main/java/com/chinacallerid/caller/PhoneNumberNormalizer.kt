@@ -7,9 +7,17 @@ object PhoneNumberNormalizer {
         val value = raw.trim()
         val firstDigit = value.indexOfFirst { it in '0'..'9' }
         val plusIndex = value.indexOf('+')
+        val openIndex = value.indexOf('(')
+        val closeIndex = value.indexOf(')')
+        val hasOnePair = openIndex >= 0 && closeIndex > openIndex &&
+            value.lastIndexOf('(') == openIndex && value.lastIndexOf(')') == closeIndex
+        val plusIsPrefix = plusIndex == 0 || (hasOnePair && plusIndex == openIndex + 1)
+
         if (value.isEmpty() || value.count { it == '+' } > 1 ||
-            (plusIndex >= 0 && (firstDigit < 0 || plusIndex > firstDigit)) ||
+            (plusIndex >= 0 && (!plusIsPrefix || firstDigit < 0 || plusIndex > firstDigit)) ||
             value.count { it == '(' } != value.count { it == ')' } ||
+            value.count { it == '(' } > 1 ||
+            (openIndex >= 0 && !hasOnePair) ||
             value.any { !it.isAsciiDigit() && it !in "+-(). " }
         ) return null
 
