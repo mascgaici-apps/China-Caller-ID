@@ -15,4 +15,12 @@ object PhoneNumberTextMatcher {
             .distinct()
             .toList()
     }
+
+    /**
+     * A single accessibility node may describe an entire message or conversation
+     * containing several phone numbers. Its bounds cannot safely anchor multiple
+     * labels, so only return a number when the node text identifies exactly one.
+     */
+    fun extractSingleMainlandMobileNumber(text: String?): String? =
+        extractMainlandMobileNumbers(text).singleOrNull()
 }
