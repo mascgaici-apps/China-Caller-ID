@@ -2,9 +2,9 @@
 
 ## Product behavior
 
-The overlay is intended to show a compact, translucent mainland-China mobile-number region label next to numbers exposed in supported dialer accessibility trees. It covers the Samsung dialer/call UI first, then Android dialer implementations where their accessibility nodes expose the number text.
+The overlay is intended to show a compact, translucent mainland-China mobile-number region label next to numbers exposed in supported dialer, contacts, and messaging accessibility trees. It covers the Samsung dialer/call UI first, then Android dialer implementations where their accessibility nodes expose the number text.
 
-The service does not replace or modify Samsung Phone's internal views. It draws non-touchable `TYPE_APPLICATION_OVERLAY` labels positioned from accessibility node screen bounds. Labels are removed when the active window leaves the supported dialer set.
+The service does not replace or modify Samsung Phone's internal views. It draws non-touchable `TYPE_APPLICATION_OVERLAY` labels positioned from accessibility node screen bounds. Labels are removed when the active window leaves the supported app allowlist.
 
 ## Required user-controlled permissions
 
@@ -17,7 +17,7 @@ The accessibility service is deliberately restricted in code to known dialer/in-
 
 ## Current implementation limits
 
-- A number is labeled only when a supported app exposes it as text or content description and it can be normalized as a mainland-China mobile number. The current allowlist includes Samsung/Android dialers, in-call UI, contacts, and selected messaging apps; it does not scan arbitrary apps globally.
+- A number is labeled only when a supported app exposes it as text or content description and it can be normalized as a mainland-China mobile number. The current allowlist includes Samsung/Android dialers, in-call UI, contacts, and selected messaging apps; it does not scan arbitrary apps globally. In message or container nodes containing multiple numbers, the service skips the node rather than guessing which number its bounds represent.
 - Call-log rows can expose repeated numbers, and labels are positioned beside the matching accessibility node, with an edge-aware fallback above or below when the screen is crowded. Placement logic has unit tests for horizontal and vertical boundaries. The service is not allowed to mutate the native call-log row.
 - The Samsung in-call UI may run in a separate package or protected window. If its node tree is unavailable, exact anchoring cannot be guaranteed. A later device-specific validation is required before claiming lock-screen and incoming-call coverage.
 - Some app surfaces hide phone numbers from accessibility services. Those surfaces cannot be labeled by this method.
