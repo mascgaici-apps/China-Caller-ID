@@ -77,7 +77,7 @@
 
 1. Install the signed release APK from the current published release.
 2. Open **检查软件更新** with a working network connection; confirm the app reports the current version when no newer stable Release exists.
-3. Publish a higher version with the tag matching `versionName`; confirm the app displays the version and release notes.
+3. Increment `versionCode` and `versionName`, update `CHANGELOG.md`, and push to `main`; confirm the release workflow publishes the matching version and the app displays its version and release notes.
 4. Start the in-app download; confirm the Android Download Manager notification reports progress and completion.
 5. Tap the completed download notification and confirm Android presents the package installer.
 6. Confirm the installer recognizes this as an update to the existing `com.chinacallerid` app, not a separate app; complete the system confirmation and verify app data/settings remain.
