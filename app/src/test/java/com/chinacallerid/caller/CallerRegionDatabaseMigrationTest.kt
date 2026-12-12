@@ -1,7 +1,6 @@
 package com.chinacallerid.caller
 
 import android.content.Context
-import android.app.Application
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -16,7 +15,7 @@ class CallerRegionDatabaseMigrationTest {
 
     @Test
     fun upgradesVersionOneDatabaseAndPreservesExistingRows() {
-        val context = RuntimeEnvironment.getApplication<Application>()
+        val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase("caller_regions.db")
 
         context.openOrCreateDatabase("caller_regions.db", Context.MODE_PRIVATE, null).use { db ->
