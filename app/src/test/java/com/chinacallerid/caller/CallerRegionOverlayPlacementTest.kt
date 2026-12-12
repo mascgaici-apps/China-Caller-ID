@@ -33,7 +33,7 @@ class CallerRegionOverlayPlacementTest {
         assertEquals(
             CallerRegionOverlayPosition(40, 1468),
             CallerRegionOverlayPlacement.calculate(
-                numberLeft = 40, numberTop = 1500, numberRight = 300, numberBottom = 1530,
+                numberLeft = 40, numberTop = 1500, numberRight = 690, numberBottom = 1530,
                 screenWidth = 720, screenHeight = 1536,
                 labelWidth = 120, labelHeight = 30, horizontalGap = 6, verticalGap = 2
             )
