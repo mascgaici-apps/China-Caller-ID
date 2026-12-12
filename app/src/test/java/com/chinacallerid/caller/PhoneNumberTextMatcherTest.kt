@@ -1,0 +1,37 @@
+package com.chinacallerid.caller
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PhoneNumberTextMatcherTest {
+    @Test
+    fun extractsPlainAndFormattedMainlandMobileNumbers() {
+        assertEquals(
+            listOf("13800138000", "13900139000"),
+            PhoneNumberTextMatcher.extractMainlandMobileNumbers(
+                "来电：13800138000；备用号码 +86 139-0013-9000"
+            )
+        )
+    }
+
+    @Test
+    fun doesNotExtractMainlandLookingTailFromForeignInternationalNumber() {
+        assertEquals(
+            emptyList<String>(),
+            PhoneNumberTextMatcher.extractMainlandMobileNumbers("International caller +1 13800138000")
+        )
+    }
+
+    @Test
+    fun ignoresShortCodesAndPartialNumbers() {
+        assertEquals(
+            emptyList<String>(),
+            PhoneNumberTextMatcher.extractMainlandMobileNumbers("10086 / 1380013")
+        )
+    }
+
+    @Test
+    fun ignoresUnrelatedText() {
+        assertEquals(emptyList<String>(), PhoneNumberTextMatcher.extractMainlandMobileNumbers("未知号码"))
+    }
+}
