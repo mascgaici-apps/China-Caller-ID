@@ -124,7 +124,7 @@ class MainActivity : Activity() {
         }
         if (missing.isEmpty()) {
             startDisplayInfoListener()
-            report.text = "所需诊断与通知权限已授权。\\n\\n" + report.text
+            report.text = "所需诊断与通知权限已授权。\n\n" + report.text
         } else {
             requestPermissions(missing.toTypedArray(), REQUEST_PERMISSIONS)
         }
@@ -132,16 +132,16 @@ class MainActivity : Activity() {
 
     private fun requestScreeningRole() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            report.text = "此 Android 版本不支持来电筛选角色。\\n\\n" + report.text
+            report.text = "此 Android 版本不支持来电筛选角色。\n\n" + report.text
             return
         }
         val manager = getSystemService(RoleManager::class.java)
         if (!manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
-            report.text = "系统未提供来电筛选角色。\\n\\n" + report.text
+            report.text = "系统未提供来电筛选角色。\n\n" + report.text
         } else if (manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
-            report.text = "来电筛选角色已启用。请注意：系统可能会改变其他来电筛选应用的角色状态。\\n\\n" + report.text
+            report.text = "来电筛选角色已启用。请注意：系统可能会改变其他来电筛选应用的角色状态。\n\n" + report.text
         } else {
-            report.text = "即将请求 Android 来电筛选角色。授予后仍会放行所有来电；请先确认不会影响你正在使用的骚扰拦截服务。\\n\\n" + report.text
+            report.text = "即将请求 Android 来电筛选角色。授予后仍会放行所有来电；请先确认不会影响你正在使用的骚扰拦截服务。\n\n" + report.text
             startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), REQUEST_CALL_SCREENING)
         }
     }
@@ -152,7 +152,7 @@ class MainActivity : Activity() {
         if (requestCode == REQUEST_CALL_SCREENING) {
             refreshReport()
             val outcome = if (resultCode == RESULT_OK) "来电筛选角色已授予。" else "未授予来电筛选角色。"
-            report.text = "$outcome\\n\\n" + report.text
+            report.text = "$outcome\n\n" + report.text
         }
     }
 
