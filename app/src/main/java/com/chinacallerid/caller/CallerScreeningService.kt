@@ -36,10 +36,10 @@ class CallerScreeningService : CallScreeningService() {
         if (details.callDirection == Call.Details.DIRECTION_INCOMING) {
             // Only interpret telephone URIs as phone numbers. SIP and other handles are
             // deliberately ignored after the call has already been passed through.
-            val number = details.handle
-                ?.takeIf { it.scheme.equals("tel", ignoreCase = true) }
-                ?.schemeSpecificPart
-                ?: return
+            val number = CallerHandleParser.phoneNumber(
+                details.handle?.scheme,
+                details.handle?.schemeSpecificPart
+            ) ?: return
             try {
                 lookupExecutor.execute {
                     runCatching { CallerRegionDatabase.getInstance(applicationContext).lookup(number) }
