@@ -40,7 +40,7 @@ object NetworkDiagnostics {
         if (profile != null) {
             appendLine("三星公开规格列出的 NR 频段：${profile.publishedNrBands.joinToString(", ").uppercase()}")
             appendLine("中国大陆常被关注但该规格未列出的频段：${profile.unlistedChinaBands.joinToString(", ").uppercase()}")
-            appendLine("与联通重点频段的初步交集：N1、N78（仅表示频段交集，不代表一定可注册 5G）。")
+            appendLine("与联通终端白皮书频段的初步交集：N1、N3、N5、N8、N28、N41、N78（频段交集不代表网络一定允许注册）。")
         } else {
             appendLine("没有该型号的内置频段档案；不会对未知型号推断频段。")
         }
