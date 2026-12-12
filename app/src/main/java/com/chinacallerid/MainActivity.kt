@@ -188,6 +188,9 @@ class MainActivity : Activity() {
         }
         val callback = object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
             override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
+                // A callback can already be queued when onStop() unregisters it.
+                // Ignore that late delivery so a background Activity cannot retain stale state.
+                if (!isStarted) return
                 displayNetworkType = info.networkType
                 overrideNetworkType = info.overrideNetworkType
                 refreshReport()
@@ -215,14 +218,19 @@ class MainActivity : Activity() {
 
     private fun stopDisplayInfoListener() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val callback = telephonyCallback as? TelephonyCallback ?: return
-            val registeredManager = callbackTelephonyManager
-                ?: (getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager)
-            runCatching { registeredManager.unregisterTelephonyCallback(callback) }
-            telephonyCallback = null
-            callbackTelephonyManager = null
-            callbackSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+            val callback = telephonyCallback as? TelephonyCallback
+            if (callback != null) {
+                val registeredManager = callbackTelephonyManager
+                    ?: (getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager)
+                runCatching { registeredManager.unregisterTelephonyCallback(callback) }
+            }
         }
+        telephonyCallback = null
+        callbackTelephonyManager = null
+        callbackSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+        // Never carry the previous SIM's 5G indicator across pause/resume or SIM switches.
+        displayNetworkType = null
+        overrideNetworkType = null
     }
 
     private fun matchWidth() = LinearLayout.LayoutParams(

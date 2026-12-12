@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 - Diagnostics lifecycle hardening
+
+- Clear cached 5G display indicators when the Activity stops or rebinds to another SIM.
+- Ignore late telephony display callbacks after the Activity leaves the started state.
+- Keep the 5G diagnosis conservative when callback data is unavailable.
+
+
 ## 0.1.0 - Initial development
 
 - Created the Android application and CI workflow.

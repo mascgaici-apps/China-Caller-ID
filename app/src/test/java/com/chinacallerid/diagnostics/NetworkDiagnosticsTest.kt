@@ -56,6 +56,19 @@ class NetworkDiagnosticsTest {
         )
         assertTrue(assessment.contains("5G NR"))
     }
+    @Test fun recognizesNrAdvancedOverrideAsFiveG() {
+        val assessment = NetworkDiagnostics.connectionAssessment(
+            TelephonyManager.NETWORK_TYPE_LTE,
+            TelephonyManager.NETWORK_TYPE_LTE,
+            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED
+        )
+        assertTrue(assessment.contains("NR 覆盖标记"))
+        assertTrue(
+            NetworkDiagnostics.overrideNetworkTypeLabel(
+                TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED
+            ).contains("NR Advanced")
+        )
+    }
     @Test fun doesNotTreatLteCarrierAggregationAs5g() {
         assertEquals(
             "判断：当前回报未显示 NR 网络类型或覆盖标记；这仍不能单独证明设备不具备 5G 注册能力。",
