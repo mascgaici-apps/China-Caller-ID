@@ -23,6 +23,9 @@ class MainActivity : Activity() {
     private lateinit var report: TextView
     private var telephonyCallback: Any? = null
     private var callbackTelephonyManager: TelephonyManager? = null
+    private var callbackSubscriptionId: Int = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+    private var subscriptionManager: SubscriptionManager? = null
+    private var subscriptionsChangedListener: SubscriptionManager.OnSubscriptionsChangedListener? = null
     private var displayNetworkType: Int? = null
     private var overrideNetworkType: Int? = null
 
@@ -69,21 +72,58 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        registerSubscriptionsChangedListener()
         startDisplayInfoListener()
         // Refresh permission/role and SIM state when returning from system settings.
         refreshReport()
     }
 
     override fun onStop() {
+        unregisterSubscriptionsChangedListener()
         stopDisplayInfoListener()
         super.onStop()
     }
 
+    private fun registerSubscriptionsChangedListener() {
+        if (subscriptionsChangedListener != null) return
+        val manager = getSystemService(SubscriptionManager::class.java) ?: return
+        val listener = object : SubscriptionManager.OnSubscriptionsChangedListener() {
+            override fun onSubscriptionsChanged() {
+                val selectedSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
+                if (selectedSubscriptionId != callbackSubscriptionId) {
+                    stopDisplayInfoListener()
+                    displayNetworkType = null
+                    overrideNetworkType = null
+                    startDisplayInfoListener()
+                }
+                refreshReport()
+            }
+        }
+        try {
+            manager.addOnSubscriptionsChangedListener(listener)
+            subscriptionManager = manager
+            subscriptionsChangedListener = listener
+        } catch (_: SecurityException) {
+            // Manual diagnostics remain available if the vendor denies listener registration.
+        } catch (_: IllegalStateException) {
+            // Ignore vendor callbacks rejected during activity teardown.
+        }
+    }
+
+    private fun unregisterSubscriptionsChangedListener() {
+        val listener = subscriptionsChangedListener ?: return
+        runCatching { subscriptionManager?.removeOnSubscriptionsChangedListener(listener) }
+        subscriptionsChangedListener = null
+        subscriptionManager = null
+    }
+
     private fun startDisplayInfoListener() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || telephonyCallback != null) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return
-        val baseTelephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
         val defaultDataSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
+        if (telephonyCallback != null && callbackSubscriptionId == defaultDataSubscriptionId) return
+        if (telephonyCallback != null) stopDisplayInfoListener()
+        val baseTelephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
         val callbackManager = if (defaultDataSubscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
             runCatching { baseTelephonyManager.createForSubscriptionId(defaultDataSubscriptionId) }
                 .getOrNull() ?: baseTelephonyManager
@@ -101,10 +141,17 @@ class MainActivity : Activity() {
             callbackManager.registerTelephonyCallback(mainExecutor, callback)
             telephonyCallback = callback
             callbackTelephonyManager = callbackManager
+            callbackSubscriptionId = defaultDataSubscriptionId
         } catch (_: SecurityException) {
+            telephonyCallback = null
+            callbackTelephonyManager = null
+            callbackSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
             displayNetworkType = null
             overrideNetworkType = null
         } catch (_: IllegalStateException) {
+            telephonyCallback = null
+            callbackTelephonyManager = null
+            callbackSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
             displayNetworkType = null
             overrideNetworkType = null
         }
@@ -118,6 +165,7 @@ class MainActivity : Activity() {
             runCatching { registeredManager.unregisterTelephonyCallback(callback) }
             telephonyCallback = null
             callbackTelephonyManager = null
+            callbackSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
         }
     }
 
