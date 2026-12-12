@@ -137,10 +137,7 @@ class CallerRegionOverlayService : AccessibilityService() {
             if (!bounds.isEmpty && bounds.width() > 0 && bounds.height() > 0) {
                 PhoneNumberTextMatcher.extractMainlandMobileNumbers(text).forEach { number ->
                     if (output.size < MAX_LABELS) {
-                        val key = "$number:${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
-                        if (output.none { it.key == key }) {
-                            output += VisibleNumber(number, key, Rect(bounds))
-                        }
+                        addCandidate(number, bounds, output)
                     }
                 }
             }
@@ -155,6 +152,25 @@ class CallerRegionOverlayService : AccessibilityService() {
                 child.recycle()
             }
         }
+    }
+
+    private fun addCandidate(
+        number: String,
+        bounds: Rect,
+        output: MutableList<VisibleNumber>
+    ) {
+        val overlappingIndex = output.indexOfFirst { existing ->
+            existing.number == number && Rect.intersects(existing.bounds, bounds)
+        }
+        if (overlappingIndex >= 0) {
+            val existing = output[overlappingIndex]
+            val newArea = bounds.width().toLong() * bounds.height().toLong()
+            val oldArea = existing.bounds.width().toLong() * existing.bounds.height().toLong()
+            if (newArea >= oldArea) return
+            output.removeAt(overlappingIndex)
+        }
+        val key = "$number:${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
+        output += VisibleNumber(number, key, Rect(bounds))
     }
 
     private fun renderResults(results: List<OverlayResult>) {
