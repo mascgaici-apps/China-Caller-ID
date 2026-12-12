@@ -15,6 +15,24 @@ class PhoneNumberTextMatcherTest {
     }
 
     @Test
+    fun refusesToAnchorSeveralNumbersToOneAccessibilityNode() {
+        assertEquals(
+            null,
+            PhoneNumberTextMatcher.extractSingleMainlandMobileNumber(
+                "来电 13800138000，备用号码 13900139000"
+            )
+        )
+    }
+
+    @Test
+    fun returnsOneUnambiguousNumberForAnAccessibilityNode() {
+        assertEquals(
+            "13800138000",
+            PhoneNumberTextMatcher.extractSingleMainlandMobileNumber("来电：+86 138-0013-8000")
+        )
+    }
+
+    @Test
     fun doesNotExtractMainlandLookingTailFromForeignInternationalNumber() {
         assertEquals(
             emptyList<String>(),
