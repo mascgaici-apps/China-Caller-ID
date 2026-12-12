@@ -1,0 +1,223 @@
+package com.chinacallerid.caller
+
+import android.accessibilityservice.AccessibilityService
+import android.content.Context
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.TextView
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Adds non-interactive, translucent region labels to phone-number nodes exposed by
+ * supported dialer accessibility trees. All number matching and lookup stay on-device.
+ */
+class CallerRegionOverlayService : AccessibilityService() {
+    private val mainHandler by lazy { android.os.Handler(mainLooper) }
+    private val lookupExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "caller-region-overlay").apply { isDaemon = true }
+    }
+    private val generation = AtomicLong()
+    private val overlays = linkedMapOf<String, View>()
+    private var windowManager: WindowManager? = null
+    private var scanScheduled = false
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null) return
+        val packageName = event.packageName?.toString() ?: return
+        if (packageName == packageNameSelf || packageName !in supportedDialerPackages) {
+            clearOverlays()
+            return
+        }
+        scheduleScan()
+    }
+
+    override fun onInterrupt() {
+        clearOverlays()
+    }
+
+    override fun onDestroy() {
+        clearOverlays()
+        lookupExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun scheduleScan() {
+        if (scanScheduled) return
+        scanScheduled = true
+        mainHandler.postDelayed({
+            scanScheduled = false
+            scanActiveWindow()
+        }, SCAN_DELAY_MS)
+    }
+
+    private fun scanActiveWindow() {
+        if (!Settings.canDrawOverlays(this)) {
+            clearOverlays()
+            return
+        }
+        val root = rootInActiveWindow ?: run {
+            clearOverlays()
+            return
+        }
+        val candidates = ArrayList<VisibleNumber>(MAX_LABELS)
+        try {
+            collectVisibleNumbers(root, candidates, 0)
+        } finally {
+            @Suppress("DEPRECATION")
+            root.recycle()
+        }
+        if (candidates.isEmpty()) {
+            clearOverlays()
+            return
+        }
+        val requestGeneration = generation.incrementAndGet()
+        lookupExecutor.execute {
+            val results = candidates.mapNotNull { item ->
+                val region = runCatching {
+                    CallerRegionDatabase.getInstance(applicationContext).lookup(item.number)
+                }.getOrNull() ?: return@mapNotNull null
+                OverlayResult(item.key, item.bounds, region.displayName())
+            }
+            mainHandler.post {
+                if (requestGeneration == generation.get()) renderResults(results)
+            }
+        }
+    }
+
+    private fun collectVisibleNumbers(
+        node: AccessibilityNodeInfo,
+        output: MutableList<VisibleNumber>,
+        depth: Int
+    ) {
+        if (depth > MAX_TREE_DEPTH || output.size >= MAX_LABELS) return
+        val text = buildString {
+            node.text?.toString()?.let(::append)
+            node.contentDescription?.toString()?.let {
+                if (isNotEmpty()) append(' ')
+                append(it)
+            }
+        }
+        if (text.isNotBlank()) {
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            if (!bounds.isEmpty && bounds.width() > 0 && bounds.height() > 0) {
+                PHONE_PATTERN.findAll(text).forEach { match ->
+                    val number = PhoneNumberNormalizer.toNationalNumber(match.value)
+                    if (number != null && output.size < MAX_LABELS) {
+                        val key = "$number:${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
+                        if (output.none { it.key == key }) {
+                            output += VisibleNumber(number, key, Rect(bounds))
+                        }
+                    }
+                }
+            }
+        }
+        for (index in 0 until node.childCount) {
+            if (output.size >= MAX_LABELS) break
+            val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
+            try {
+                collectVisibleNumbers(child, output, depth + 1)
+            } finally {
+                @Suppress("DEPRECATION")
+                child.recycle()
+            }
+        }
+    }
+
+    private fun renderResults(results: List<OverlayResult>) {
+        val manager = windowManager ?: return
+        val wanted = results.associateBy { it.key }
+        overlays.keys.filter { it !in wanted }.toList().forEach { key ->
+            overlays.remove(key)?.let { view ->
+                runCatching { manager.removeView(view) }
+            }
+        }
+        results.forEach { result ->
+            val view = overlays[result.key] as? TextView ?: createLabel().also { label ->
+                val params = WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    x = result.bounds.left.coerceAtLeast(0)
+                    y = (result.bounds.bottom + dp(2)).coerceAtLeast(0)
+                    windowAnimations = 0
+                }
+                runCatching { manager.addView(label, params) }
+                    .onSuccess { overlays[result.key] = label }
+            }
+            if (overlays[result.key] === view) {
+                view.text = result.label
+                val params = view.layoutParams as? WindowManager.LayoutParams
+                if (params != null) {
+                    params.x = result.bounds.left.coerceAtLeast(0)
+                    params.y = (result.bounds.bottom + dp(2)).coerceAtLeast(0)
+                    runCatching { manager.updateViewLayout(view, params) }
+                }
+            }
+        }
+    }
+
+    private fun createLabel(): TextView = TextView(this).apply {
+        textSize = 11f
+        setTextColor(Color.WHITE)
+        setPadding(dp(8), dp(3), dp(8), dp(3))
+        alpha = 0.92f
+        background = GradientDrawable().apply {
+            setColor(Color.argb(205, 28, 35, 48))
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(1), Color.argb(90, 255, 255, 255))
+        }
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        isClickable = false
+        isFocusable = false
+        maxLines = 1
+    }
+
+    private fun clearOverlays() {
+        generation.incrementAndGet()
+        val manager = windowManager
+        overlays.values.toList().forEach { view ->
+            if (manager != null) runCatching { manager.removeView(view) }
+        }
+        overlays.clear()
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private data class VisibleNumber(val number: String, val key: String, val bounds: Rect)
+    private data class OverlayResult(val key: String, val bounds: Rect, val label: String)
+
+    companion object {
+        private const val packageNameSelf = "com.chinacallerid"
+        private const val SCAN_DELAY_MS = 180L
+        private const val MAX_LABELS = 20
+        private const val MAX_TREE_DEPTH = 24
+        private val supportedDialerPackages = setOf(
+            "com.samsung.android.dialer",
+            "com.android.dialer",
+            "com.android.phone"
+        )
+        private val PHONE_PATTERN = Regex("""(?:\+?86[ -]?)?1[3-9](?:[ -]?\d){9}""")
+    }
+}
