@@ -18,16 +18,10 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Passes every call through immediately; region lookup runs asynchronously and never blocks ringing. */
 class CallerScreeningService : CallScreeningService() {
     override fun onScreenCall(details: Call.Details) {
-        val response = CallResponse.Builder()
-            .setDisallowCall(false)
-            .setRejectCall(false)
-            .setSkipCallLog(false)
-            .setSkipNotification(false)
-            .setSilenceCall(false)
-            .build()
-
+        // Keep the pass-through policy in one testable place so future screening changes
+        // cannot accidentally start rejecting, silencing, or hiding calls.
         try {
-            respondToCall(details, response)
+            respondToCall(details, CallerScreeningPolicy.passThroughResponse())
         } catch (error: RuntimeException) {
             Log.e(TAG, "Could not complete screening response", error)
             return
