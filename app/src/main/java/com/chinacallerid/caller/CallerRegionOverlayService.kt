@@ -181,21 +181,18 @@ class CallerRegionOverlayService : AccessibilityService() {
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
                 )
-                val metrics = resources.displayMetrics
-                val screenWidth = metrics.widthPixels
-                val labelWidth = view.measuredWidth
-                val gap = dp(6)
-                val placeRight = result.bounds.right + gap + labelWidth <= screenWidth
-                val targetX = if (placeRight) {
-                    result.bounds.right + gap
-                } else {
-                    result.bounds.left.coerceAtMost((screenWidth - labelWidth).coerceAtLeast(0))
-                }
-                val targetY = if (placeRight) {
-                    result.bounds.top
-                } else {
-                    result.bounds.bottom + dp(2)
-                }.coerceAtLeast(0)
+                val position = CallerRegionOverlayPlacement.calculate(
+                    numberLeft = result.bounds.left,
+                    numberTop = result.bounds.top,
+                    numberRight = result.bounds.right,
+                    numberBottom = result.bounds.bottom,
+                    screenWidth = resources.displayMetrics.widthPixels,
+                    labelWidth = view.measuredWidth,
+                    horizontalGap = dp(6),
+                    verticalGap = dp(2)
+                )
+                val targetX = position.x
+                val targetY = position.y
                 val params = view.layoutParams as? WindowManager.LayoutParams
                 if (params != null) {
                     params.x = targetX.coerceAtLeast(0)
