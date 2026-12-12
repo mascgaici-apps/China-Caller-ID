@@ -69,7 +69,7 @@ class MainActivity : Activity() {
             setOnClickListener { requestOverlayPermission() }
         }, matchWidth())
         content.addView(Button(this).apply {
-            text = "启用电话界面识别服务"
+            text = "启用号码界面识别服务"
             setOnClickListener { explainAndOpenAccessibilitySettings() }
         }, matchWidth())
         content.addView(Button(this).apply {
@@ -158,8 +158,8 @@ class MainActivity : Activity() {
 
     private fun explainAndOpenAccessibilitySettings() {
         AlertDialog.Builder(this)
-            .setTitle("启用电话界面号码识别")
-            .setMessage("此服务只在三星电话、Android 电话拨号器等支持的电话界面中读取当前可见的文字和位置，用于识别号码并在本机查询归属地。屏幕内容和号码不会上传，也不会执行点击、接听、挂断或拨号操作。Android 要求你在无障碍设置中手动启用此服务。")
+            .setTitle("启用号码界面识别")
+            .setMessage("此服务仅在代码限定的三星/Android 电话拨号器、联系人和短信应用中，读取当前可见的号码文字及其屏幕位置，用于在本机查询归属地并显示标签。它不会读取其他应用的页面，不会上传屏幕内容或号码，也不会执行点击、拨号、接听、拒接或挂断操作。Android 要求你在无障碍设置中手动启用此服务。请仅在你理解并接受此权限用途后开启。")
             .setNegativeButton("暂不") { dialog, _ -> dialog.dismiss() }
             .setPositiveButton("打开无障碍设置") { _, _ ->
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -473,7 +473,7 @@ class MainActivity : Activity() {
         appendLine("权限与功能状态")
         appendLine("电话状态诊断权限：${if (phoneStateGranted) "已授权" else "未授权"}")
         appendLine("悬浮窗权限：${if (Settings.canDrawOverlays(this@MainActivity)) "已授权" else "未授权（无法显示归属地标签）"}")
-        appendLine("电话界面识别服务：${if (isOverlayAccessibilityEnabled()) "已启用" else "未启用（需在无障碍设置中手动开启）"}")
+        appendLine("号码界面识别服务：${if (isOverlayAccessibilityEnabled()) "已启用" else "未启用（需在无障碍设置中手动开启）"}")
         if (Build.VERSION.SDK_INT >= 33) {
             val notificationsGranted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             appendLine("通知运行时权限：${if (notificationsGranted) "已授权" else "未授权"}")
