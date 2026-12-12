@@ -170,8 +170,6 @@ class CallerRegionOverlayService : AccessibilityService() {
                     PixelFormat.TRANSLUCENT
                 ).apply {
                     gravity = Gravity.TOP or Gravity.START
-                    x = result.bounds.left.coerceAtLeast(0)
-                    y = (result.bounds.bottom + dp(2)).coerceAtLeast(0)
                     windowAnimations = 0
                 }
                 runCatching { manager.addView(label, params) }
@@ -179,10 +177,29 @@ class CallerRegionOverlayService : AccessibilityService() {
             }
             if (overlays[result.key] === view) {
                 view.text = result.label
+                view.measure(
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                )
+                val metrics = resources.displayMetrics
+                val screenWidth = metrics.widthPixels
+                val labelWidth = view.measuredWidth
+                val gap = dp(6)
+                val placeRight = result.bounds.right + gap + labelWidth <= screenWidth
+                val targetX = if (placeRight) {
+                    result.bounds.right + gap
+                } else {
+                    result.bounds.left.coerceAtMost((screenWidth - labelWidth).coerceAtLeast(0))
+                }
+                val targetY = if (placeRight) {
+                    result.bounds.top
+                } else {
+                    result.bounds.bottom + dp(2)
+                }.coerceAtLeast(0)
                 val params = view.layoutParams as? WindowManager.LayoutParams
                 if (params != null) {
-                    params.x = result.bounds.left.coerceAtLeast(0)
-                    params.y = (result.bounds.bottom + dp(2)).coerceAtLeast(0)
+                    params.x = targetX.coerceAtLeast(0)
+                    params.y = targetY
                     runCatching { manager.updateViewLayout(view, params) }
                 }
             }
@@ -231,7 +248,13 @@ class CallerRegionOverlayService : AccessibilityService() {
             "com.samsung.android.app.telephonyui",
             "com.android.dialer",
             "com.android.incallui",
-            "com.android.phone"
+            "com.android.phone",
+            "com.samsung.android.contacts",
+            "com.samsung.android.app.contacts",
+            "com.google.android.contacts",
+            "com.android.contacts",
+            "com.samsung.android.messaging",
+            "com.google.android.apps.messaging"
         )
         private val PHONE_PATTERN = Regex("""(?:\+?86[ -]?)?1[3-9](?:[ -]?\d){9}""")
     }
