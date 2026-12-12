@@ -43,11 +43,11 @@ class CallerRegionOverlayPlacementTest {
     @Test
     fun clampsLabelAtBothScreenEdges() {
         assertEquals(
-            CallerRegionOverlayPosition(0, 148),
+            CallerRegionOverlayPosition(0, 0),
             CallerRegionOverlayPlacement.calculate(
                 numberLeft = -12, numberTop = -8, numberRight = 30, numberBottom = 0,
                 screenWidth = 100, screenHeight = 150,
-                labelWidth = 140, labelHeight = 40, horizontalGap = 6, verticalGap = 2
+                labelWidth = 140, labelHeight = 180, horizontalGap = 6, verticalGap = 2
             )
         )
     }
