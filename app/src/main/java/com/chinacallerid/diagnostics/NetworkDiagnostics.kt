@@ -1,5 +1,6 @@
 package com.chinacallerid.diagnostics
 
+import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
 
 object NetworkDiagnostics {
@@ -19,11 +20,17 @@ object NetworkDiagnostics {
 
     fun overrideNetworkTypeLabel(type: Int?): String = when (type) {
         null -> "尚未取得（需 Android 12+ 且已授权电话状态权限）"
-        3 -> "NR NSA（LTE 主连接 + 5G NR 双连接标识）"
-        5 -> "NR Advanced（系统标记的增强 5G）"
-        1 -> "LTE 载波聚合（不是 5G 连接证明）"
-        2 -> "LTE Advanced Pro（不是 5G 连接证明）"
-        0 -> "无覆盖标记"
+        TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA ->
+            "NR NSA（LTE 主连接 + 5G NR 双连接标识）"
+        TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA_MMWAVE ->
+            "NR NSA mmWave（LTE 主连接 + 毫米波 5G NR 双连接标识）"
+        TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED ->
+            "NR Advanced（系统标记的增强 5G）"
+        TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_CA ->
+            "LTE 载波聚合（不是 5G 连接证明）"
+        TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_ADVANCED_PRO ->
+            "LTE Advanced Pro（不是 5G 连接证明）"
+        TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NONE -> "无覆盖标记"
         else -> "其他覆盖类型（代码 $type）"
     }
 
@@ -51,8 +58,9 @@ object NetworkDiagnostics {
         appendLine("SIM 卡与默认数据卡：")
         appendLine(subscriptionSummary)
         when (overrideNetworkType) {
-            3,
-            5 ->
+            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA,
+            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA_MMWAVE,
+            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED ->
                 appendLine("判断：Android 当前回报了 NR 相关标记；即使主数据网络类型显示 LTE，也可能处于 NSA 5G 场景。")
             null -> appendLine("判断：当前没有可用的显示网络回调数据，不能据此认定有或没有 5G。")
             else -> appendLine("判断：当前回报未显示 NR 覆盖标记；这仍不能单独证明设备不具备 5G 注册能力。")
