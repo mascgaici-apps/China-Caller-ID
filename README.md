@@ -9,6 +9,8 @@ Android app for mainland-China caller-region lookup and Samsung SM-F731N / China
 ## Offline phone-prefix data
 The CI build runs `python scripts/build_phone_prefix_asset.py` to download the pinned MIT-licensed upstream `phone.dat` and convert it to `app/src/main/assets/phone_prefixes.csv`. Run this script before a local build if you want the database bundled. See `THIRD_PARTY_NOTICES.md`.
 
+The bundled index currently covers seven-digit prefixes for mainland-China mobile numbers only; it does not provide landline area-code lookup. Unsupported, malformed, or unknown numbers return no attribution rather than a guess.
+
 Phone-prefix attribution is approximate. Number portability means the originally assigned carrier may differ from the current carrier. This is not subscriber identity verification.
 
 ## Build
