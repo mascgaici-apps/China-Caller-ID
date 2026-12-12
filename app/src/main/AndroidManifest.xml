@@ -4,6 +4,7 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <application android:name=".CallerIdApplication"
         android:allowBackup="true" android:label="China Caller ID"
         android:supportsRtl="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
@@ -18,6 +19,18 @@
             android:permission="android.permission.BIND_SCREENING_SERVICE"
             android:exported="true">
             <intent-filter><action android:name="android.telecom.CallScreeningService" /></intent-filter>
+        </service>
+        <service
+            android:name=".caller.CallerRegionOverlayService"
+            android:label="China Caller ID 号码归属地显示"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/caller_region_accessibility_service" />
         </service>
     </application>
 </manifest>
