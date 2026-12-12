@@ -1,9 +1,11 @@
 package com.chinacallerid
 
+import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.telephony.TelephonyManager
@@ -30,6 +32,10 @@ class MainActivity : Activity() {
             setPadding(0, 8, 0, 20)
         })
         content.addView(Button(this).apply {
+            text = "授权网络诊断与通知权限"
+            setOnClickListener { requestAppPermissions() }
+        }, matchWidth())
+        content.addView(Button(this).apply {
             text = "刷新设备与网络诊断"
             setOnClickListener { refreshReport() }
         }, matchWidth())
@@ -47,6 +53,19 @@ class MainActivity : Activity() {
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
     ).apply { topMargin = 12 }
 
+    private fun requestAppPermissions() {
+        val requested = mutableListOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS)
+        if (Build.VERSION.SDK_INT >= 33) requested += Manifest.permission.POST_NOTIFICATIONS
+        val missing = requested.distinct().filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            report.text = "所需诊断与通知权限已授权。\n\n" + report.text
+        } else {
+            requestPermissions(missing.toTypedArray(), REQUEST_PERMISSIONS)
+        }
+    }
+
     private fun requestScreeningRole() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             report.text = "此 Android 版本不支持来电筛选角色。\n\n" + report.text
@@ -56,24 +75,29 @@ class MainActivity : Activity() {
         if (!manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
             report.text = "系统未提供来电筛选角色。\n\n" + report.text
         } else if (manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
-            report.text = "来电筛选角色已启用。\n\n" + report.text
+            report.text = "来电筛选角色已启用。请注意：系统可能会改变其他来电筛选应用的角色状态。\n\n" + report.text
         } else {
-            startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), 1001)
+            report.text = "即将请求 Android 来电筛选角色。授予后仍会放行所有来电；请先确认不会影响你正在使用的骚扰拦截服务。\n\n" + report.text
+            startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), REQUEST_CALL_SCREENING)
         }
     }
 
     @Deprecated("Legacy callback retained for compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 1001) {
+        if (requestCode == REQUEST_CALL_SCREENING) {
             report.text = (if (resultCode == RESULT_OK) "来电筛选角色已授予。" else "未授予来电筛选角色。") + "\n\n" + report.text
         }
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_PERMISSIONS) refreshReport()
+    }
+
     private fun refreshReport() {
         val tm = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-        val permission = checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val permission = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
         val dataType = if (permission) runCatching { tm.dataNetworkType }.getOrNull() else null
         val sim = if (permission) runCatching { tm.simOperatorName }.getOrNull() else null
         val network = if (permission) runCatching { tm.networkOperatorName }.getOrNull() else null
@@ -81,5 +105,10 @@ class MainActivity : Activity() {
             Build.MODEL, Build.MANUFACTURER, Build.VERSION.RELEASE, Build.DISPLAY,
             dataType, sim, network, permission
         )
+    }
+
+    companion object {
+        private const val REQUEST_CALL_SCREENING = 1001
+        private const val REQUEST_PERMISSIONS = 1002
     }
 }
