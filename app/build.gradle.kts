@@ -11,7 +11,18 @@ val hasReleaseSigning = listOf(
     releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword
 ).all { !it.isNullOrBlank() }
 
-if (!hasReleaseSigning && gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }) {
+// Release unit tests and lint tasks do not package an installable APK/AAB and
+// must remain runnable on forks/PRs without access to private signing secrets.
+// Require the long-lived key only for tasks that produce, install, or publish a
+// release package.
+val requestsReleasePackage = gradle.startParameter.taskNames.any { requestedTask ->
+    val taskName = requestedTask.substringAfterLast(':')
+    taskName.matches(
+        Regex("^(assemble|bundle|package|install|connected|device|publish).*Release.*$", RegexOption.IGNORE_CASE)
+    )
+}
+
+if (!hasReleaseSigning && requestsReleasePackage) {
     throw GradleException(
         "Release signing is not configured. Set ANDROID_KEYSTORE_PATH, " +
             "ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD."
