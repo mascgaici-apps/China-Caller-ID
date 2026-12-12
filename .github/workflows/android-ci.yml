@@ -10,11 +10,6 @@ permissions:
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
-    env:
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,6 +33,12 @@ jobs:
           if-no-files-found: error
       - name: Check release signing secret availability
         id: signing_secrets
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         shell: bash
         run: |
           missing=0
@@ -56,7 +57,11 @@ jobs:
             echo "::warning::Release signing skipped because one or more organization/repository secrets are unavailable to this workflow."
           fi
       - name: Prepare private release keystore
-        if: ${{ steps.signing_secrets.outputs.all_present == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && steps.signing_secrets.outputs.all_present == 'true' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/china-caller-id-release.jks"
           test -s "$RUNNER_TEMP/china-caller-id-release.jks"
@@ -65,12 +70,15 @@ jobs:
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
       - name: Build signed release APK
-        if: ${{ steps.signing_secrets.outputs.all_present == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && steps.signing_secrets.outputs.all_present == 'true' }}
         run: gradle assembleRelease
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - name: Upload signed release APK
-        if: ${{ steps.signing_secrets.outputs.all_present == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && steps.signing_secrets.outputs.all_present == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: signed-release-apk
