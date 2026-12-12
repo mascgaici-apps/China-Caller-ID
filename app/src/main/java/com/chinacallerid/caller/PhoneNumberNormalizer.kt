@@ -10,7 +10,7 @@ object PhoneNumberNormalizer {
             value.any { !it.isAsciiDigit() && it !in "+-(). " }
         ) return null
 
-        var digits = value.filter(Char::isAsciiDigit)
+        var digits = value.filter { it in '0'..'9' }
         if (digits.startsWith("0086")) digits = digits.removePrefix("0086")
         else if (digits.startsWith("86") && digits.length == 13) digits = digits.removePrefix("86")
         return digits.takeIf { it.length == 11 && it.first() == '1' }
