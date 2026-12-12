@@ -182,11 +182,18 @@ class CallerRegionOverlayService : AccessibilityService() {
             node.getBoundsInScreen(bounds)
             if (!bounds.isEmpty && bounds.width() > 0 && bounds.height() > 0 &&
                 Rect.intersects(bounds, screenBounds)) {
-                // The node's bounds must identify one unambiguous number.
-                // Multi-number message/container nodes are skipped; their individual
-                // child number nodes can still be discovered and labelled precisely.
-                PhoneNumberTextMatcher.extractSingleMainlandMobileNumber(text)?.let { number ->
-                    if (output.size < MAX_LABELS) addCandidate(number, bounds, output)
+                // Clip partially visible rows to the actual display. Accessibility
+                // trees can retain off-screen portions of recycled list items; using
+                // their unclipped bounds would push a label away from the visible row.
+                val visibleBounds = Rect(bounds)
+                if (visibleBounds.intersect(screenBounds) &&
+                    isPlausibleNumberAnchor(visibleBounds, screenBounds)) {
+                    // The node's bounds must identify one unambiguous number.
+                    // Very large row/container bounds are not reliable text anchors:
+                    // skip them and let a more precise child text node win instead.
+                    PhoneNumberTextMatcher.extractSingleMainlandMobileNumber(text)?.let { number ->
+                        if (output.size < MAX_LABELS) addCandidate(number, visibleBounds, output)
+                    }
                 }
             }
         }
@@ -200,6 +207,15 @@ class CallerRegionOverlayService : AccessibilityService() {
                 child.recycle()
             }
         }
+    }
+
+    private fun isPlausibleNumberAnchor(bounds: Rect, screenBounds: Rect): Boolean {
+        if (screenBounds.width() <= 0 || screenBounds.height() <= 0) return false
+        // A phone-number TextView should occupy a local part of the screen. Full-row
+        // containers are poor anchors because placing a label beside their right edge
+        // can put it far away from the actual number. Child nodes remain eligible.
+        return bounds.width() <= (screenBounds.width() * MAX_ANCHOR_WIDTH_FRACTION).toInt() &&
+            bounds.height() <= (screenBounds.height() * MAX_ANCHOR_HEIGHT_FRACTION).toInt()
     }
 
     private fun addCandidate(
@@ -314,6 +330,8 @@ class CallerRegionOverlayService : AccessibilityService() {
         private const val SCAN_DELAY_MS = 180L
         private const val MAX_LABELS = 20
         private const val MAX_TREE_DEPTH = 24
+        private const val MAX_ANCHOR_WIDTH_FRACTION = 0.82f
+        private const val MAX_ANCHOR_HEIGHT_FRACTION = 0.22f
         private val supportedDialerPackages = setOf(
             "com.samsung.android.dialer",
             "com.samsung.android.incallui",
