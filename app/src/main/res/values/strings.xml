@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">China Caller ID</string>
-    <string name="accessibility_service_description">读取当前电话界面中可见的电话号码，在号码附近显示本地归属地标签。屏幕内容仅在本机处理，不会上传。</string>
+    <string name="accessibility_service_description">仅在受支持的电话拨号器、联系人和短信应用中读取当前可见的号码文字及位置，在号码附近显示本地归属地标签。屏幕内容仅在本机处理，不会上传。</string>
 </resources>
