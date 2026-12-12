@@ -138,7 +138,7 @@ class CallerRegionOverlayService : AccessibilityService() {
                     }
                 }
             }
-        }
+        }.getOrNull()
     }
 
     private fun collectVisibleNumbers(
