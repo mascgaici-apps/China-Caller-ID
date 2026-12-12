@@ -10,7 +10,7 @@ class PhonePrefixCsvParserTest {
     }
 
     @Test fun preservesQuotedCommaAndEscapedQuote() {
-        assertEquals(listOf("1380013", "某省,自治区", "某市", "运营商", "虚拟\\\"品牌"),
+        assertEquals(listOf("1380013", "某省,自治区", "某市", "运营商", "虚拟\"品牌"),
             PhonePrefixCsvParser.parse("1380013,\"某省,自治区\",某市,运营商,\"虚拟\"\"品牌\""))
     }
 
