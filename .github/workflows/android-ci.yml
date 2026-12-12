@@ -57,24 +57,44 @@ jobs:
             echo "::warning::Release signing skipped because one or more organization/repository secrets are unavailable to this workflow."
           fi
       - name: Prepare private release keystore
+        id: prepare_release_keystore
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing_secrets.outputs.all_present == 'true' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
+        shell: bash
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/china-caller-id-release.jks"
-          test -s "$RUNNER_TEMP/china-caller-id-release.jks"
-          keytool -list -keystore "$RUNNER_TEMP/china-caller-id-release.jks" \
-            -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          test -s "$ANDROID_KEYSTORE_PATH"
+          keytool -list -keystore "$ANDROID_KEYSTORE_PATH" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/china-caller-id-keystore-list.txt"
+          mapfile -t KEY_ALIASES < <(awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1}' "$RUNNER_TEMP/china-caller-id-keystore-list.txt")
+          rm -f "$RUNNER_TEMP/china-caller-id-keystore-list.txt"
+          if [ "${#KEY_ALIASES[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one private-key entry in the organization keystore; found ${#KEY_ALIASES[@]}"
+            exit 1
+          fi
+          ANDROID_KEY_ALIAS="${KEY_ALIASES[0]}"
+          keytool -certreq -keystore "$ANDROID_KEYSTORE_PATH" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" \
+            -keypass "$ANDROID_KEY_PASSWORD" \
+            -file "$RUNNER_TEMP/china-caller-id-signing-check.csr" >/dev/null 2>&1 || {
+              echo "::error::The keystore was opened, but the private-key password did not unlock its signing key"
+              exit 1
+            }
+          rm -f "$RUNNER_TEMP/china-caller-id-signing-check.csr"
+          echo "key_alias=$ANDROID_KEY_ALIAS" >> "$GITHUB_OUTPUT"
       - name: Build signed release APK
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing_secrets.outputs.all_present == 'true' }}
         run: gradle assembleRelease
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          ANDROID_KEY_ALIAS: ${{ steps.prepare_release_keystore.outputs.key_alias }}
           ANDROID_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
       - name: Upload signed release APK
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing_secrets.outputs.all_present == 'true' }}
