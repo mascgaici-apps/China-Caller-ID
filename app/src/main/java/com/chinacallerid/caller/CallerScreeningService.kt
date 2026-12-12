@@ -25,29 +25,33 @@ class CallerScreeningService : CallScreeningService() {
             return
         }
 
-        if (details.callDirection == Call.Details.DIRECTION_INCOMING) {
-            // Only interpret telephone URIs as phone numbers. SIP and other handles are
+        // Call.Details.callDirection was added in Android 10 (API 29). The app
+        // supports API 26+, so older devices must still pass calls through without
+        // touching this newer getter; caller-region lookup is simply unavailable there.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        if (details.callDirection != Call.Details.DIRECTION_INCOMING) return
+
+        // Only interpret telephone URIs as phone numbers. SIP and other handles are
             // deliberately ignored after the call has already been passed through.
-            val number = CallerHandleParser.phoneNumber(
-                details.handle?.scheme,
-                details.handle?.schemeSpecificPart
-            ) ?: return
-            try {
-                lookupExecutor.execute {
-                    runCatching { CallerRegionDatabase.getInstance(applicationContext).lookup(number) }
-                        .onSuccess { region ->
-                            if (region != null) {
-                                runCatching { showRegionNotification(region) }
-                                    .onFailure { Log.w(TAG, "Could not show caller region notification", it) }
-                            }
+        val number = CallerHandleParser.phoneNumber(
+            details.handle?.scheme,
+            details.handle?.schemeSpecificPart
+        ) ?: return
+        try {
+            lookupExecutor.execute {
+                runCatching { CallerRegionDatabase.getInstance(applicationContext).lookup(number) }
+                    .onSuccess { region ->
+                        if (region != null) {
+                            runCatching { showRegionNotification(region) }
+                                .onFailure { Log.w(TAG, "Could not show caller region notification", it) }
                         }
-                        .onFailure { Log.w(TAG, "Caller region lookup failed", it) }
-                }
-            } catch (rejected: RejectedExecutionException) {
-                // The call has already been passed through. Drop only the optional lookup;
-                // never run database work on the telecom callback thread.
-                Log.w(TAG, "Caller lookup queue is full; skipping this optional lookup")
+                    }
+                    .onFailure { Log.w(TAG, "Caller region lookup failed", it) }
             }
+        } catch (rejected: RejectedExecutionException) {
+            // The call has already been passed through. Drop only the optional lookup;
+            // never run database work on the telecom callback thread.
+            Log.w(TAG, "Caller lookup queue is full; skipping this optional lookup")
         }
     }
 
