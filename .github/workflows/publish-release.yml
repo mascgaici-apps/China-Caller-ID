@@ -123,7 +123,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/china-caller-id.apk#China Caller ID $VERSION_NAME APK" \
             --title "China Caller ID $VERSION_NAME" \
-            --notes-file CHANGELOG.md
+            --notes-file CHANGELOG.md \\\n            --verify-tag
 
       - name: Remove private signing material
         if: always()
