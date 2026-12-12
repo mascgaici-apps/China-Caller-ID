@@ -1,5 +1,6 @@
 package com.chinacallerid.diagnostics
 
+import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
 
 object NetworkDiagnostics {
@@ -17,10 +18,21 @@ object NetworkDiagnostics {
         else -> "其他网络类型（代码 $type）"
     }
 
+    fun overrideNetworkTypeLabel(type: Int?): String = when (type) {
+        null -> "尚未取得（需 Android 12+ 且已授权电话状态权限）"
+        TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA -> "NR NSA（LTE 主连接 + 5G NR 双连接标识）"
+        TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED -> "NR Advanced（系统标记的增强 5G）"
+        TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_CA -> "LTE 载波聚合（不是 5G 连接证明）"
+        TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_ADVANCED_PRO -> "LTE Advanced Pro（不是 5G 连接证明）"
+        TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NONE -> "无覆盖标记"
+        else -> "其他覆盖类型（代码 $type）"
+    }
+
     fun buildReport(
         model: String, manufacturer: String, androidRelease: String, buildDisplay: String,
         dataNetworkType: Int?, simOperator: String?, networkOperator: String?,
-        phoneStatePermission: Boolean
+        phoneStatePermission: Boolean, displayInfoNetworkType: Int? = null,
+        overrideNetworkType: Int? = null
     ): String = buildString {
         appendLine("设备诊断")
         appendLine("厂商：$manufacturer")
@@ -33,7 +45,16 @@ object NetworkDiagnostics {
         appendLine("SIM 运营商：${simOperator?.takeIf { it.isNotBlank() } ?: "不可读取"}")
         appendLine("当前网络运营商：${networkOperator?.takeIf { it.isNotBlank() } ?: "不可读取"}")
         appendLine("数据网络类型：${networkTypeLabel(dataNetworkType)}")
-        appendLine("提示：部分 NSA 网络场景可能仍以 LTE 作为主连接显示，单看此字段不能断定没有 5G。")
+        appendLine("TelephonyDisplayInfo 网络类型：${networkTypeLabel(displayInfoNetworkType)}")
+        appendLine("NSA / 5G 覆盖标记：${overrideNetworkTypeLabel(overrideNetworkType)}")
+        when (overrideNetworkType) {
+            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA,
+            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED ->
+                appendLine("判断：Android 当前回报了 NR 相关标记；即使主数据网络类型显示 LTE，也可能处于 NSA 5G 场景。")
+            null -> appendLine("判断：当前没有可用的显示网络回调数据，不能据此认定有或没有 5G。")
+            else -> appendLine("判断：当前回报未显示 NR 覆盖标记；这仍不能单独证明设备不具备 5G 注册能力。")
+        }
+        appendLine("提示：TelephonyDisplayInfo 主要用于网络显示与运营商标记，不是基带完整状态或频段测量值。")
         appendLine()
         appendLine("5G 适配检查")
         val profile = DeviceRadioProfiles.forModel(model)
