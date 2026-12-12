@@ -47,8 +47,8 @@ object NetworkDiagnostics {
         appendLine("TelephonyDisplayInfo 网络类型：${networkTypeLabel(displayInfoNetworkType)}")
         appendLine("NSA / 5G 覆盖标记：${overrideNetworkTypeLabel(overrideNetworkType)}")
         when (overrideNetworkType) {
-            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA,
-            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED ->
+            3,
+            5 ->
                 appendLine("判断：Android 当前回报了 NR 相关标记；即使主数据网络类型显示 LTE，也可能处于 NSA 5G 场景。")
             null -> appendLine("判断：当前没有可用的显示网络回调数据，不能据此认定有或没有 5G。")
             else -> appendLine("判断：当前回报未显示 NR 覆盖标记；这仍不能单独证明设备不具备 5G 注册能力。")
