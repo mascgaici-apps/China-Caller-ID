@@ -120,6 +120,17 @@ class CallerRegionOverlayService : AccessibilityService() {
             clearOverlays()
             return
         }
+        // Remove labels whose exact number-and-bounds anchor is no longer in
+        // the visible tree before starting database work. This prevents a label
+        // from the previous call-log viewport lingering beside a different row
+        // while the next batch is being resolved.
+        val visibleKeys = candidates.mapTo(HashSet(candidates.size)) { it.key }
+        val manager = windowManager
+        overlays.keys.filter { it !in visibleKeys }.toList().forEach { key ->
+            overlays.remove(key)?.let { view ->
+                if (manager != null) runCatching { manager.removeView(view) }
+            }
+        }
         // A newer viewport makes any pending lookup obsolete. Cancel it before
         // submitting the next batch so fast list scrolling cannot build a queue
         // of database work for rows that are no longer visible.
