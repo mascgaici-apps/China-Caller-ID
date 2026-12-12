@@ -22,6 +22,7 @@ import com.chinacallerid.diagnostics.NetworkDiagnostics
 class MainActivity : Activity() {
     private lateinit var report: TextView
     private var telephonyCallback: Any? = null
+    private var isStarted = false
     private var callbackTelephonyManager: TelephonyManager? = null
     private var callbackSubscriptionId: Int = SubscriptionManager.INVALID_SUBSCRIPTION_ID
     private var subscriptionManager: SubscriptionManager? = null
@@ -72,6 +73,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        isStarted = true
         registerSubscriptionsChangedListener()
         startDisplayInfoListener()
         // Refresh permission/role and SIM state when returning from system settings.
@@ -79,6 +81,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        isStarted = false
         unregisterSubscriptionsChangedListener()
         stopDisplayInfoListener()
         super.onStop()
@@ -90,6 +93,7 @@ class MainActivity : Activity() {
         val listener = object : SubscriptionManager.OnSubscriptionsChangedListener() {
             override fun onSubscriptionsChanged() {
                 runOnUiThread {
+                    if (!isStarted) return@runOnUiThread
                     val selectedSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
                     if (selectedSubscriptionId != callbackSubscriptionId) {
                         stopDisplayInfoListener()
