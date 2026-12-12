@@ -47,6 +47,23 @@ class AppUpdateCheckerTest {
         )
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsApkAssetWithUnexpectedContentType() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace(
+                "application/vnd.android.package-archive",
+                "application/octet-stream"
+            )
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsNonStandardDownloadPort() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace("https://github.com/", "https://github.com:8443/")
+        )
+    }
+
     private fun releaseJson(): String = """
         {
           "tag_name":"v0.3.0",
