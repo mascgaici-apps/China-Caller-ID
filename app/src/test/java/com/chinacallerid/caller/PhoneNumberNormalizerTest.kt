@@ -7,17 +7,25 @@ import org.junit.Test
 class PhoneNumberNormalizerTest {
     @Test fun stripsMainlandCountryCode() {
         assertEquals("13800138000", PhoneNumberNormalizer.toNationalNumber("+86 138-0013-8000"))
+        assertEquals("13800138000", PhoneNumberNormalizer.toNationalNumber("(+86) 138 0013 8000"))
     }
+
     @Test fun stripsInternationalAccessPrefix() {
         assertEquals("13800138000", PhoneNumberNormalizer.toNationalNumber("008613800138000"))
     }
+
     @Test fun acceptsOnlyMainlandMobileLength() {
         assertNull(PhoneNumberNormalizer.toNationalNumber("01012345678"))
         assertNull(PhoneNumberNormalizer.toNationalNumber("1380013"))
     }
+
     @Test fun rejectsEmptyAndMalformedValues() {
         assertNull(PhoneNumberNormalizer.toNationalNumber(null))
         assertNull(PhoneNumberNormalizer.toNationalNumber("abc"))
         assertNull(PhoneNumberNormalizer.toNationalNumber("123"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("13800138000 ext 123"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("13800138000;ext=123"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("＋8613800138000"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("86+13800138000"))
     }
 }
