@@ -86,7 +86,7 @@ class MainActivity : Activity() {
         }, matchWidth())
         content.addView(Button(this).apply {
             text = "检查软件更新"
-            setOnClickListener { checkForUpdates(this@MainActivity) }
+            setOnClickListener { checkForUpdates(this) }
         }, matchWidth())
         report = TextView(this).apply { textSize = 14f; setTextIsSelectable(true) }
         content.addView(report, matchWidth())
