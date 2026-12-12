@@ -15,6 +15,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -30,6 +31,7 @@ class CallerRegionOverlayService : AccessibilityService() {
     private val overlays = linkedMapOf<String, View>()
     private var windowManager: WindowManager? = null
     private var scanScheduled = false
+    private var lookupFuture: Future<*>? = null
     @Volatile private var destroyed = false
 
     override fun onServiceConnected() {
@@ -117,9 +119,13 @@ class CallerRegionOverlayService : AccessibilityService() {
             clearOverlays()
             return
         }
+        // A newer viewport makes any pending lookup obsolete. Cancel it before
+        // submitting the next batch so fast list scrolling cannot build a queue
+        // of database work for rows that are no longer visible.
+        lookupFuture?.cancel(true)
         val requestGeneration = generation.incrementAndGet()
-        runCatching {
-            lookupExecutor.execute {
+        lookupFuture = runCatching {
+            lookupExecutor.submit {
                 val results = candidates.mapNotNull { item ->
                     val region = runCatching {
                         CallerRegionDatabase.getInstance(applicationContext).lookup(item.number)
@@ -264,6 +270,8 @@ class CallerRegionOverlayService : AccessibilityService() {
 
     private fun clearOverlays() {
         generation.incrementAndGet()
+        lookupFuture?.cancel(true)
+        lookupFuture = null
         val manager = windowManager
         overlays.values.toList().forEach { view ->
             if (manager != null) runCatching { manager.removeView(view) }
