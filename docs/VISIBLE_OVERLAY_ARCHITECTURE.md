@@ -1,0 +1,38 @@
+# Visible caller-region overlay
+
+## Product behavior
+
+The overlay is intended to show a compact, translucent mainland-China mobile-number region label next to numbers exposed in supported dialer accessibility trees. It covers the Samsung dialer/call UI first, then Android dialer implementations where their accessibility nodes expose the number text.
+
+The service does not replace or modify Samsung Phone's internal views. It draws non-touchable `TYPE_APPLICATION_OVERLAY` labels positioned from accessibility node screen bounds. Labels are removed when the active window leaves the supported dialer set.
+
+## Required user-controlled permissions
+
+1. **Display over other apps**: permits the non-interactive region label to be drawn above the dialer.
+2. **Accessibility service**: permits reading visible text and screen bounds from supported phone UI windows. Android requires the user to enable it manually in Accessibility settings.
+
+The service requests no gesture capability and never clicks, dials, answers, rejects, silences, or hangs up calls. It does not transmit accessibility text or phone numbers. Number normalization and region lookup use the bundled local database. No number or screen text is written to logs.
+
+The accessibility service is deliberately restricted in code to known dialer/in-call package names. Package names and node trees can differ across Samsung firmware versions; unsupported or inaccessible windows must fail closed without displaying guessed labels.
+
+## Current implementation limits
+
+- A number is labeled only when a supported app exposes it as text or content description and it can be normalized as a mainland-China mobile number.
+- Call-log rows can expose repeated numbers, and labels are positioned using the bounds of the matching accessibility node. The service is not allowed to mutate the native call-log row.
+- The Samsung in-call UI may run in a separate package or protected window. If its node tree is unavailable, exact anchoring cannot be guaranteed. A later device-specific validation is required before claiming lock-screen and incoming-call coverage.
+- Some app surfaces hide phone numbers from accessibility services. Those surfaces cannot be labeled by this method.
+- This branch is a foundation for validation, not a claim that every Samsung One UI 8.5 screen has been verified.
+
+## Device validation required
+
+Use the Samsung Galaxy Z Flip5 SM-F731N on Android 16 / One UI 8.5:
+
+- Verify the actual package name and accessibility root for incoming call, active call, dial pad, recent calls, and number details.
+- Verify the number node's text and screen bounds in each surface.
+- Confirm a single label per visible number, no row mismatch, no clipping at screen edges, and correct repositioning after scroll, rotation, inner/cover display changes, and window transitions.
+- Verify the incoming-call overlay while locked and unlocked.
+- Verify labels do not cover answer/end controls and do not intercept touch.
+- Revoke either permission and confirm labels disappear without crashes.
+- Confirm no number or accessibility content is sent over the network or written to logs.
+
+Do not publish a user-test APK until the automated build/lint checks pass and the Samsung device validation plan is ready. A CI pass alone does not establish real-device compatibility.
