@@ -89,14 +89,16 @@ class MainActivity : Activity() {
         val manager = getSystemService(SubscriptionManager::class.java) ?: return
         val listener = object : SubscriptionManager.OnSubscriptionsChangedListener() {
             override fun onSubscriptionsChanged() {
-                val selectedSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
-                if (selectedSubscriptionId != callbackSubscriptionId) {
-                    stopDisplayInfoListener()
-                    displayNetworkType = null
-                    overrideNetworkType = null
-                    startDisplayInfoListener()
+                runOnUiThread {
+                    val selectedSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
+                    if (selectedSubscriptionId != callbackSubscriptionId) {
+                        stopDisplayInfoListener()
+                        displayNetworkType = null
+                        overrideNetworkType = null
+                        startDisplayInfoListener()
+                    }
+                    refreshReport()
                 }
-                refreshReport()
             }
         }
         try {
