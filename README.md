@@ -21,4 +21,15 @@ gradle testDebugUnitTest assembleDebug
 The app requests the Call Screening role only when the user explicitly enables it. Android may limit which call details are provided. The role can affect other call-screening apps, so check Samsung spam protection before granting it. Telephony diagnostics are best-effort and depend on Android version, permissions, carrier privileges, and firmware. Ordinary apps cannot change protected modem/network configuration or Samsung CSC settings.
 
 ## Signing
+
+The release build reads signing credentials only from environment variables:
+- `ANDROID_KEYSTORE_PATH`: path to the private JKS/PKCS12 keystore.
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+For GitHub Actions, add repository Actions secrets named `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Store the base64-encoded keystore in `ANDROID_KEYSTORE_BASE64`; the workflow decodes it only into the runner's temporary directory and uploads a signed release APK only when all four secrets are present. Without signing credentials, release tasks fail rather than silently producing an unsigned release. Debug CI artifacts are validation-only and must not be distributed as upgrades.
+
+Create and back up one long-lived release keystore before the first public release. Never rotate or replace it for routine updates: Android requires the same signing identity for in-place upgrades. Keep the keystore and passwords out of the repository, chat, build logs, and public artifacts. Increment `versionCode` for every published update.
+
 Release signing is intentionally not configured with placeholder credentials. Configure a private keystore in secure CI secrets or a local untracked properties file before producing a release APK. Never commit keystores or passwords.
