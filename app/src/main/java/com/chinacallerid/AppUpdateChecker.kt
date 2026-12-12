@@ -60,7 +60,10 @@ internal object AppUpdateChecker {
             val uri = runCatching { URI(candidate) }.getOrNull() ?: continue
             if (uri.scheme == "https" &&
                 uri.host == "github.com" &&
+                uri.port == -1 &&
+                uri.rawUserInfo == null &&
                 uri.path.orEmpty().startsWith(EXPECTED_DOWNLOAD_PATH) &&
+                asset.optString("content_type") == "application/vnd.android.package-archive" &&
                 asset.optLong("size", 0L) > 0L
             ) {
                 apkUrl = candidate
@@ -70,9 +73,16 @@ internal object AppUpdateChecker {
         val downloadUrl = apkUrl
             ?: throw IllegalArgumentException("Release 缺少有效的正式 APK 附件")
         val releaseUrl = release.optString("html_url")
-        require(releaseUrl.startsWith("https://github.com/mascgaici-apps/China-Caller-ID/releases/")) {
-            "Release 页面地址无效"
-        }
+        val releaseUri = runCatching { URI(releaseUrl) }.getOrNull()
+        require(
+            releaseUri?.scheme == "https" &&
+                releaseUri.host == "github.com" &&
+                releaseUri.port == -1 &&
+                releaseUri.rawUserInfo == null &&
+                releaseUri.path.orEmpty().startsWith(
+                    "/mascgaici-apps/China-Caller-ID/releases/"
+                )
+        ) { "Release 页面地址无效" }
         return GithubAppRelease(
             versionName = version,
             title = release.optString("name").ifBlank { "China Caller ID $version" },
