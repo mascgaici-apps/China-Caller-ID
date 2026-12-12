@@ -25,6 +25,8 @@ data class CallerRegion(
 class CallerRegionDatabase private constructor(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
 
+    private val appContext = context.applicationContext
+
     override fun onCreate(db: SQLiteDatabase) {
         createSchema(db)
         importBundledCsv(db)
@@ -88,7 +90,7 @@ class CallerRegionDatabase private constructor(context: Context) :
                (prefix,province,city,carrier,virtual_operator) VALUES(?,?,?,?,?)"""
         )
         var imported = 0
-        applicationContext.assets.open(ASSET_NAME).bufferedReader(Charsets.UTF_8).useLines { lines ->
+        appContext.assets.open(ASSET_NAME).bufferedReader(Charsets.UTF_8).useLines { lines ->
             lines.drop(1).forEach { line ->
                 if (line.isBlank()) return@forEach
                 val fields = line.split(',', limit = 5)
