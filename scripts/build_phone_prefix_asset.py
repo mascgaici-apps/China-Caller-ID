@@ -61,8 +61,14 @@ def main():
         raise ValueError(f"unexpected phone.dat format: magic={magic!r}, version={version}")
     if index_length != count * 12:
         raise ValueError("index length does not match record count")
+    if count < 500_000:
+        raise ValueError(f"phone.dat record count is unexpectedly small: {count}")
+    if index_offset < 36 or dict_offset < 36:
+        raise ValueError("phone.dat section overlaps its header")
     if index_offset + index_length > len(data) or dict_offset + dict_length > len(data):
         raise ValueError("phone.dat sections exceed file bounds")
+    if index_offset < dict_offset + dict_length and dict_offset < index_offset + index_length:
+        raise ValueError("phone.dat index and dictionary sections overlap")
 
     dictionary_blob = data[dict_offset:dict_offset + dict_length]
     cities = []
@@ -74,6 +80,7 @@ def main():
     if cursor != len(dictionary_blob):
         raise ValueError("unexpected trailing dictionary bytes")
 
+    seen_prefixes = set()
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     with OUTPUT.open("w", encoding="utf-8", newline="") as target:
         writer = csv.writer(target)
@@ -84,8 +91,11 @@ def main():
             )
             if city_id >= len(cities):
                 raise ValueError(f"city dictionary index out of range at record {i}")
-            if phone7 > 9_999_999:
-                raise ValueError(f"invalid phone prefix at record {i}")
+            if not 1_000_000 <= phone7 <= 1_999_999:
+                raise ValueError(f"invalid seven-digit mainland mobile prefix at record {i}: {phone7:07d}")
+            if phone7 in seen_prefixes:
+                raise ValueError(f"duplicate phone prefix at record {i}: {phone7:07d}")
+            seen_prefixes.add(phone7)
             carrier_name = CARRIERS.get(carrier_id, f"未知运营商({carrier_id})")
             if carrier_id in VIRTUAL_IDS:
                 carrier_name = BASE_NAMES.get(base_carrier_id, carrier_name)
@@ -95,9 +105,13 @@ def main():
                 if carrier_id in BASE_NAMES:
                     carrier_name = BASE_NAMES[carrier_id]
             province, city = cities[city_id]
+            if not province.strip() or not city.strip():
+                raise ValueError(f"empty province or city for prefix {phone7:07d}")
             writer.writerow([f"{phone7:07d}", province, city, carrier_name, virtual_name])
 
-    print(f"Generated {OUTPUT} from {count:,} records (source commit {PINNED_COMMIT}).")
+    if len(seen_prefixes) != count:
+        raise ValueError(f"generated prefix count mismatch: {len(seen_prefixes)} != {count}")
+    print(f"Generated {OUTPUT} from {count:,} unique records (source commit {PINNED_COMMIT}).")
 
 
 if __name__ == "__main__":
