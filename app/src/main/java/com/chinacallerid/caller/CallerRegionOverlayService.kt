@@ -109,8 +109,9 @@ class CallerRegionOverlayService : AccessibilityService() {
             return
         }
         val candidates = ArrayList<VisibleNumber>(MAX_LABELS)
+        val screenBounds = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
         try {
-            collectVisibleNumbers(root, candidates, 0)
+            collectVisibleNumbers(root, candidates, 0, screenBounds)
         } finally {
             @Suppress("DEPRECATION")
             root.recycle()
@@ -150,9 +151,14 @@ class CallerRegionOverlayService : AccessibilityService() {
     private fun collectVisibleNumbers(
         node: AccessibilityNodeInfo,
         output: MutableList<VisibleNumber>,
-        depth: Int
+        depth: Int,
+        screenBounds: Rect
     ) {
         if (depth > MAX_TREE_DEPTH || output.size >= MAX_LABELS) return
+        // Ignore accessibility nodes that are hidden or positioned outside the
+        // currently usable display. Some dialers keep recycled/off-screen rows
+        // in their accessibility tree during fast scrolling.
+        if (!node.isVisibleToUser) return
         val text = buildString {
             node.text?.toString()?.let(::append)
             node.contentDescription?.toString()?.let {
@@ -163,7 +169,8 @@ class CallerRegionOverlayService : AccessibilityService() {
         if (text.isNotBlank()) {
             val bounds = Rect()
             node.getBoundsInScreen(bounds)
-            if (!bounds.isEmpty && bounds.width() > 0 && bounds.height() > 0) {
+            if (!bounds.isEmpty && bounds.width() > 0 && bounds.height() > 0 &&
+                Rect.intersects(bounds, screenBounds)) {
                 // The node's bounds must identify one unambiguous number.
                 // Multi-number message/container nodes are skipped; their individual
                 // child number nodes can still be discovered and labelled precisely.
@@ -176,7 +183,7 @@ class CallerRegionOverlayService : AccessibilityService() {
             if (output.size >= MAX_LABELS) break
             val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
             try {
-                collectVisibleNumbers(child, output, depth + 1)
+                collectVisibleNumbers(child, output, depth + 1, screenBounds)
             } finally {
                 @Suppress("DEPRECATION")
                 child.recycle()
