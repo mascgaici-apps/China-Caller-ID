@@ -38,7 +38,10 @@ class CallerRegionOverlayService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val packageName = event.packageName?.toString() ?: return
-        if (packageName == packageNameSelf) return
+        if (packageName == packageNameSelf) {
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) clearOverlays()
+            return
+        }
         if (packageName !in supportedDialerPackages) {
             // Content-change events from the status bar or other transient system UI
             // must not make labels flicker. A real foreground-window switch clears them.
