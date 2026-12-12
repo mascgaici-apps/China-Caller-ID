@@ -22,8 +22,16 @@ object PhoneNumberNormalizer {
         ) return null
 
         var digits = value.filter { it in '0'..'9' }
-        if (digits.startsWith("0086")) digits = digits.removePrefix("0086")
-        else if (digits.startsWith("86") && digits.length == 13) digits = digits.removePrefix("86")
+        if (plusIndex >= 0) {
+            // A leading plus denotes an international number. Never interpret +1…,
+            // +44…, etc. as a mainland mobile merely because it has 11 digits.
+            if (!digits.startsWith("86") || digits.length != 13) return null
+            digits = digits.removePrefix("86")
+        } else if (digits.startsWith("0086")) {
+            digits = digits.removePrefix("0086")
+        } else if (digits.startsWith("86") && digits.length == 13) {
+            digits = digits.removePrefix("86")
+        }
         return digits.takeIf { it.length == 11 && it.first() == '1' }
     }
 
