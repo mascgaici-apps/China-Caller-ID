@@ -1,10 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- Prevent dual-SIM diagnostics from falling back to the base telephony manager when the selected data-SIM manager cannot be created; unavailable data is now reported as unavailable rather than attributed to the wrong SIM.
-- Extend CI validation to include release unit tests and Android Lint.
-
 ## 0.2.0 - Diagnostics lifecycle hardening
 
 - Clear cached 5G display indicators when the Activity stops or rebinds to another SIM.

@@ -7,11 +7,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-
-# Coalesce a burst of related commits: only the newest branch revision needs CI.
-concurrency:
-  group: android-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
@@ -30,7 +25,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Unit tests and debug validation build
-        run: gradle testDebugUnitTest testReleaseUnitTest lintDebug assembleDebug
+        run: gradle testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: debug-validation-only

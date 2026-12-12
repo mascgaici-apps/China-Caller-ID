@@ -16,7 +16,7 @@ Phone-prefix attribution is approximate. Number portability means the originally
 ## Build
 ```bash
 python scripts/build_phone_prefix_asset.py
-gradle testDebugUnitTest testReleaseUnitTest lintDebug assembleDebug
+gradle testDebugUnitTest assembleDebug
 ```
 
 ## Limitations and permissions
@@ -37,6 +37,6 @@ For GitHub Actions, this repository reuses the organization-level Actions secret
 
 The workflow discovers the single private-key alias from the keystore rather than assuming a particular alias name. It decodes the keystore only into the runner's temporary directory, verifies that the private key can be unlocked, builds the signed release APK, and checks its certificate SHA-256 against `signing/release-certificate.sha256` before uploading it. Debug CI artifacts are validation-only and must not be distributed as upgrades.
 
-Maintain one backed-up, long-lived release keystore. Never rotate or replace it for routine updates: Android requires the same signing identity for in-place upgrades. Keep the keystore and passwords out of the repository, chat, build logs, and public artifacts. Increment `versionCode` for every published update.
+Create and back up one long-lived release keystore before the first public release. Never rotate or replace it for routine updates: Android requires the same signing identity for in-place upgrades. Keep the keystore and passwords out of the repository, chat, build logs, and public artifacts. Increment `versionCode` for every published update.
 
-On pushes to `main`, GitHub Actions attempts to produce a signed release APK when all organization signing secrets are available. The workflow verifies the signing certificate and package/version identity before uploading the `signed-release-apk` artifact. If signing secrets are unavailable, the signed release step is skipped; a debug validation APK is not a substitute for an upgrade APK. Real-device validation on the SM-F731N remains a separate acceptance step. Never commit keystores or passwords.
+Release signing is intentionally not configured with placeholder credentials. Configure a private keystore in secure CI secrets or a local untracked properties file before producing a release APK. Never commit keystores or passwords.

@@ -25,7 +25,6 @@ import com.chinacallerid.caller.CallerNotificationStatus
 import com.chinacallerid.caller.CallerRegionNotification
 import com.chinacallerid.diagnostics.NetworkDiagnostics
 import com.chinacallerid.diagnostics.DisplayInfoCallbackPolicy
-import com.chinacallerid.diagnostics.SubscriptionTelephonyManagerSelector
 
 class MainActivity : Activity() {
     private lateinit var report: TextView
@@ -205,18 +204,11 @@ class MainActivity : Activity() {
         if (telephonyCallback != null && callbackSubscriptionId == defaultDataSubscriptionId) return
         if (telephonyCallback != null) stopDisplayInfoListener()
         val baseTelephonyManager = getSystemService(TelephonyManager::class.java) ?: return
-        val callbackManager = SubscriptionTelephonyManagerSelector.select(
-            defaultDataSubscriptionId,
-            SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+        val callbackManager = if (defaultDataSubscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+            runCatching { baseTelephonyManager.createForSubscriptionId(defaultDataSubscriptionId) }
+                .getOrNull() ?: baseTelephonyManager
+        } else {
             baseTelephonyManager
-        ) { subscriptionId ->
-            baseTelephonyManager.createForSubscriptionId(subscriptionId)
-        } ?: run {
-            // Do not label the base manager's network state as another SIM's state.
-            displayNetworkType = null
-            overrideNetworkType = null
-            callbackSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
-            return
         }
         val listenerSubscriptionId = defaultDataSubscriptionId
         val listenerGeneration = ++displayCallbackGeneration
@@ -340,12 +332,11 @@ class MainActivity : Activity() {
         val baseTelephonyManager = getSystemService(TelephonyManager::class.java)
         val defaultDataSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
         val tm = baseTelephonyManager?.let { base ->
-            SubscriptionTelephonyManagerSelector.select(
-                defaultDataSubscriptionId,
-                SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+            if (defaultDataSubscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                runCatching { base.createForSubscriptionId(defaultDataSubscriptionId) }
+                    .getOrNull() ?: base
+            } else {
                 base
-            ) { subscriptionId ->
-                base.createForSubscriptionId(subscriptionId)
             }
         }
         val permission = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
