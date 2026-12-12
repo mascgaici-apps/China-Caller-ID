@@ -31,13 +31,13 @@ class CallerRegionDatabaseMigrationTest {
     @Test
     fun upgradesVersionOneDatabaseAndPreservesExistingRows() {
         createLegacyDatabase(version = 1, includeVirtualOperator = false)
-        assertMigratedLegacyRow()
+        assertMigratedLegacyRow(expectedVirtualOperator = "")
     }
 
     @Test
     fun upgradesVersionTwoDatabaseAndPreservesExistingRows() {
         createLegacyDatabase(version = 2, includeVirtualOperator = true)
-        assertMigratedLegacyRow()
+        assertMigratedLegacyRow(expectedVirtualOperator = "联通")
     }
 
     private fun createLegacyDatabase(version: Int, includeVirtualOperator: Boolean) {
@@ -70,7 +70,7 @@ class CallerRegionDatabaseMigrationTest {
         }
     }
 
-    private fun assertMigratedLegacyRow() {
+    private fun assertMigratedLegacyRow(expectedVirtualOperator: String) {
         CallerRegionDatabase.initialize(context)
         val result = CallerRegionDatabase.getInstance(context).lookup("13800138000")
 
@@ -78,6 +78,7 @@ class CallerRegionDatabaseMigrationTest {
         assertEquals("广东省", result?.province)
         assertEquals("深圳市", result?.city)
         assertEquals("中国联通", result?.carrier)
+        assertEquals(expectedVirtualOperator, result?.virtualOperator)
 
         context.openOrCreateDatabase(DB_NAME, Context.MODE_PRIVATE, null).use { db ->
             assertEquals(3, db.version)
