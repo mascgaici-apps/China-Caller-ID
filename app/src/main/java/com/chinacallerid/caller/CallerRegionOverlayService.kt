@@ -126,13 +126,19 @@ class CallerRegionOverlayService : AccessibilityService() {
         val requestGeneration = generation.incrementAndGet()
         lookupFuture = runCatching {
             lookupExecutor.submit {
-                val results = candidates.mapNotNull { item ->
+                val results = ArrayList<OverlayResult>(candidates.size)
+                for (item in candidates) {
+                    // Future.cancel(true) interrupts this worker. Check between
+                    // database lookups so a fast scroll abandons the obsolete
+                    // viewport promptly instead of finishing its entire batch.
+                    if (Thread.currentThread().isInterrupted || destroyed) return@submit
                     val region = runCatching {
                         CallerRegionDatabase.getInstance(applicationContext).lookup(item.number)
-                    }.getOrNull() ?: return@mapNotNull null
-                    OverlayResult(item.key, item.bounds, region.displayName())
+                    }.getOrNull() ?: continue
+                    if (Thread.currentThread().isInterrupted || destroyed) return@submit
+                    results += OverlayResult(item.key, item.bounds, region.displayName())
                 }
-                if (!destroyed) {
+                if (!Thread.currentThread().isInterrupted && !destroyed) {
                     mainHandler.post {
                         if (!destroyed && requestGeneration == generation.get()) renderResults(results)
                     }
