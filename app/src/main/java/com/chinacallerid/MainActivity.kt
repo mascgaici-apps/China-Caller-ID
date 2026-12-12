@@ -3,8 +3,10 @@ package com.chinacallerid
 import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +29,12 @@ class MainActivity : Activity() {
     private var callbackSubscriptionId: Int = SubscriptionManager.INVALID_SUBSCRIPTION_ID
     private var subscriptionManager: SubscriptionManager? = null
     private var subscriptionsChangedListener: SubscriptionManager.OnSubscriptionsChangedListener? = null
+    private var defaultDataReceiverRegistered = false
+    private val defaultDataSubscriptionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            refreshDisplayInfoSubscription()
+        }
+    }
     private var displayNetworkType: Int? = null
     private var overrideNetworkType: Int? = null
 
@@ -75,6 +83,7 @@ class MainActivity : Activity() {
         super.onStart()
         isStarted = true
         registerSubscriptionsChangedListener()
+        registerDefaultDataSubscriptionReceiver()
         startDisplayInfoListener()
         // Refresh permission/role and SIM state when returning from system settings.
         refreshReport()
@@ -82,6 +91,7 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         isStarted = false
+        unregisterDefaultDataSubscriptionReceiver()
         unregisterSubscriptionsChangedListener()
         stopDisplayInfoListener()
         super.onStop()
@@ -92,21 +102,16 @@ class MainActivity : Activity() {
         val manager = getSystemService(SubscriptionManager::class.java) ?: return
         val listener = object : SubscriptionManager.OnSubscriptionsChangedListener() {
             override fun onSubscriptionsChanged() {
-                runOnUiThread {
-                    if (!isStarted) return@runOnUiThread
-                    val selectedSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
-                    if (selectedSubscriptionId != callbackSubscriptionId) {
-                        stopDisplayInfoListener()
-                        displayNetworkType = null
-                        overrideNetworkType = null
-                        startDisplayInfoListener()
-                    }
-                    refreshReport()
-                }
+                refreshDisplayInfoSubscription()
             }
         }
         try {
-            manager.addOnSubscriptionsChangedListener(listener)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                manager.addOnSubscriptionsChangedListener(mainExecutor, listener)
+            } else {
+                @Suppress("DEPRECATION")
+                manager.addOnSubscriptionsChangedListener(listener)
+            }
             subscriptionManager = manager
             subscriptionsChangedListener = listener
         } catch (_: SecurityException) {
@@ -121,6 +126,51 @@ class MainActivity : Activity() {
         runCatching { subscriptionManager?.removeOnSubscriptionsChangedListener(listener) }
         subscriptionsChangedListener = null
         subscriptionManager = null
+    }
+
+    /**
+     * Subscription-list callbacks do not necessarily fire when only the preferred
+     * mobile-data SIM changes. Observe the system's dedicated protected broadcast too.
+     */
+    private fun registerDefaultDataSubscriptionReceiver() {
+        if (defaultDataReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(ACTION_DEFAULT_DATA_SUBSCRIPTION_CHANGED)
+            addAction(SubscriptionManager.ACTION_DEFAULT_SUBSCRIPTION_CHANGED)
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(defaultDataSubscriptionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(defaultDataSubscriptionReceiver, filter)
+            }
+            defaultDataReceiverRegistered = true
+        } catch (_: SecurityException) {
+            // The diagnostic screen still refreshes when manually opened or resumed.
+        } catch (_: IllegalStateException) {
+            // Ignore registration rejected during activity teardown.
+        }
+    }
+
+    private fun unregisterDefaultDataSubscriptionReceiver() {
+        if (!defaultDataReceiverRegistered) return
+        runCatching { unregisterReceiver(defaultDataSubscriptionReceiver) }
+        defaultDataReceiverRegistered = false
+    }
+
+    private fun refreshDisplayInfoSubscription() {
+        runOnUiThread {
+            if (!isStarted) return@runOnUiThread
+            val selectedSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
+            if (selectedSubscriptionId != callbackSubscriptionId) {
+                stopDisplayInfoListener()
+                displayNetworkType = null
+                overrideNetworkType = null
+                startDisplayInfoListener()
+            }
+            refreshReport()
+        }
     }
 
     private fun startDisplayInfoListener() {
@@ -308,6 +358,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val ACTION_DEFAULT_DATA_SUBSCRIPTION_CHANGED =
+            "android.intent.action.ACTION_DEFAULT_DATA_SUBSCRIPTION_CHANGED"
         private const val REQUEST_CALL_SCREENING = 1001
         private const val REQUEST_PERMISSIONS = 1002
     }
