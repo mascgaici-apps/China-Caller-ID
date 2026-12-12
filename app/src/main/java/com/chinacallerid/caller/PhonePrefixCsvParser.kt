@@ -1,6 +1,6 @@
 package com.chinacallerid.caller
 
-/** Small strict RFC-4180-style single-record parser for the generated five-column asset. */
+/** Strict single-record parser and validator for the generated five-column asset. */
 internal object PhonePrefixCsvParser {
     fun parse(line: String): List<String>? {
         val fields = mutableListOf<String>()
@@ -13,9 +13,13 @@ internal object PhonePrefixCsvParser {
             val ch = line[i]
             when {
                 quoted && ch == '"' && i + 1 < line.length && line[i + 1] == '"' -> {
-                    value.append('"'); i++
+                    value.append('"')
+                    i++
                 }
-                quoted && ch == '"' -> { quoted = false; closedQuote = true }
+                quoted && ch == '"' -> {
+                    quoted = false
+                    closedQuote = true
+                }
                 quoted -> value.append(ch)
                 closedQuote && ch != ',' -> return null
                 ch == ',' -> {
@@ -38,6 +42,18 @@ internal object PhonePrefixCsvParser {
         }
         if (quoted) return null
         fields += value.toString()
-        return fields.takeIf { it.size == 5 }
+        return fields.takeIf { it.size == COLUMN_COUNT }
     }
+
+    fun isValidRecord(fields: List<String>): Boolean =
+        fields.size == COLUMN_COUNT &&
+            fields[0].length == PREFIX_LENGTH &&
+            fields[0].all { it in '0'..'9' } &&
+            fields[1].isNotBlank() &&
+            fields[2].isNotBlank() &&
+            fields[3].isNotBlank()
+            // virtual operator (column 5) is legitimately empty for ordinary operators.
+
+    private const val COLUMN_COUNT = 5
+    private const val PREFIX_LENGTH = 7
 }

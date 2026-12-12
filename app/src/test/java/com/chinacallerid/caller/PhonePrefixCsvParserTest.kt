@@ -1,26 +1,36 @@
 package com.chinacallerid.caller
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhonePrefixCsvParserTest {
     @Test fun parsesOrdinaryFiveColumnRecord() {
-        assertEquals(listOf("1380013", "北京", "北京", "中国联通", ""), PhonePrefixCsvParser.parse("1380013,北京,北京,中国联通,"))
+        val fields = PhonePrefixCsvParser.parse("1380013,北京,北京,中国联通,")
+        assertEquals(listOf("1380013", "北京", "北京", "中国联通", ""), fields)
+        assertTrue(PhonePrefixCsvParser.isValidRecord(fields!!))
     }
 
     @Test fun preservesQuotedCommaAndEscapedQuote() {
-        assertEquals(listOf("1380013", "某省,自治区", "某市", "运营商", "虚拟\"品牌"),
-            PhonePrefixCsvParser.parse("1380013,\"某省,自治区\",某市,运营商,\"虚拟\"\"品牌\""))
+        val fields = PhonePrefixCsvParser.parse("1380013,\"某省,自治区\",某市,运营商,\"虚拟\"\"品牌\"")
+        assertEquals(listOf("1380013", "某省,自治区", "某市", "运营商", "虚拟\"品牌"), fields)
+        assertTrue(PhonePrefixCsvParser.isValidRecord(fields!!))
     }
 
-    @Test fun rejectsWrongColumnCount() {
+    @Test fun rejectsWrongColumnCountAndMalformedQuotes() {
         assertNull(PhonePrefixCsvParser.parse("1380013,北京,北京,中国联通"))
         assertNull(PhonePrefixCsvParser.parse("1380013,北京,北京,中国联通,,extra"))
-    }
-
-    @Test fun rejectsMalformedQuotesAndTrailingCharacters() {
         assertNull(PhonePrefixCsvParser.parse("1380013,\"北京,北京,中国联通,"))
         assertNull(PhonePrefixCsvParser.parse("1380013,\"北京\"x,北京,中国联通,"))
+    }
+
+    @Test fun validatesPrefixAndRequiredFieldsButAllowsEmptyVirtualOperator() {
+        assertTrue(PhonePrefixCsvParser.isValidRecord(listOf("1380013", "北京", "北京", "中国联通", "")))
+        assertFalse(PhonePrefixCsvParser.isValidRecord(listOf("13800A3", "北京", "北京", "中国联通", "")))
+        assertFalse(PhonePrefixCsvParser.isValidRecord(listOf("1380013", "", "北京", "中国联通", "")))
+        assertFalse(PhonePrefixCsvParser.isValidRecord(listOf("1380013", "北京", "北京", "", "")))
+        assertFalse(PhonePrefixCsvParser.isValidRecord(listOf("1380013", "北京", "北京", "中国联通")))
     }
 }

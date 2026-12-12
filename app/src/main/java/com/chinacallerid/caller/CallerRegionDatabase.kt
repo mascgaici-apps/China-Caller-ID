@@ -83,28 +83,29 @@ class CallerRegionDatabase private constructor(context: Context) :
                (prefix,province,city,carrier,virtual_operator) VALUES(?,?,?,?,?)"""
         )
         var imported = 0
-        appContext.assets.open(ASSET_NAME).bufferedReader(Charsets.UTF_8).useLines { lines ->
-            val iterator = lines.iterator()
-            check(iterator.hasNext() && iterator.next() == CSV_HEADER) {
-                "Caller-region asset has an invalid or missing header"
-            }
-            var lineNumber = 1
-            while (iterator.hasNext()) {
-                val line = iterator.next()
-                lineNumber++
-                if (line.isBlank()) continue
-                val fields = PhonePrefixCsvParser.parse(line)
-                    ?: error("Malformed caller-region CSV at line $lineNumber")
-                check(fields[0].length == 7 && fields[0].all { it in '0'..'9' }) {
-                    "Invalid phone prefix at line $lineNumber"
+        try {
+            appContext.assets.open(ASSET_NAME).bufferedReader(Charsets.UTF_8).useLines { lines ->
+                val iterator = lines.iterator()
+                check(iterator.hasNext() && iterator.next() == CSV_HEADER) {
+                    "Caller-region asset has an invalid or missing header"
                 }
-                check(fields[1].isNotBlank() && fields[2].isNotBlank() && fields[3].isNotBlank()) {
-                    "Missing caller-region field at line $lineNumber"
+                var lineNumber = 1
+                while (iterator.hasNext()) {
+                    val line = iterator.next()
+                    lineNumber++
+                    if (line.isBlank()) continue
+                    val fields = PhonePrefixCsvParser.parse(line)
+                        ?: error("Malformed caller-region CSV at line $lineNumber")
+                    check(PhonePrefixCsvParser.isValidRecord(fields)) {
+                        "Invalid caller-region fields at line $lineNumber"
+                    }
+                    insert.clearBindings()
+                    fields.forEachIndexed { index, value -> insert.bindString(index + 1, value) }
+                    if (insert.executeInsert() >= 0L) imported++
                 }
-                insert.clearBindings()
-                fields.forEachIndexed { index, value -> insert.bindString(index + 1, value) }
-                if (insert.executeInsert() >= 0L) imported++
             }
+        } finally {
+            insert.close()
         }
         check(imported >= MIN_EXPECTED_ROWS) {
             "Caller-region asset import incomplete: only $imported unique rows"
