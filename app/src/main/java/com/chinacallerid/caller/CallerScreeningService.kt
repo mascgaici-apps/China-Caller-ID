@@ -1,7 +1,5 @@
 package com.chinacallerid.caller
 
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -60,28 +58,9 @@ class CallerScreeningService : CallScreeningService() {
 
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (!manager.areNotificationsEnabled()) return
+        if (!CallerRegionNotification.ensureChannel(manager)) return
 
-        // Respect a channel the user has disabled. Creating a channel repeatedly is
-        // unnecessary and cannot restore a channel whose importance the user set to NONE.
-        val existingChannel = manager.getNotificationChannel(CHANNEL_ID)
-        if (existingChannel == null) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "来电归属地", NotificationManager.IMPORTANCE_HIGH)
-            )
-        } else if (existingChannel.importance == NotificationManager.IMPORTANCE_NONE) {
-            return
-        }
-
-        val notification = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle("来电归属地")
-            .setContentText(region.displayName())
-            .setCategory(Notification.CATEGORY_CALL)
-            // Caller-region information is private; redact it on a locked screen.
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setAutoCancel(true)
-            .build()
-
+        val notification = CallerRegionNotification.build(this, region)
         // Give each result its own ID so a later call does not overwrite the previous
         // caller-region notification while it is still visible in the notification shade.
         runCatching { manager.notify(nextNotificationId.getAndIncrement(), notification) }
@@ -90,7 +69,6 @@ class CallerScreeningService : CallScreeningService() {
 
     companion object {
         private const val TAG = "ChinaCallerID"
-        private const val CHANNEL_ID = "caller_region"
         // Seed from wall-clock time so a process restart is unlikely to reuse IDs
         // belonging to notifications that are still visible from the previous process.
         private val nextNotificationId = AtomicInteger((System.currentTimeMillis() and 0x7fffffff).toInt())
