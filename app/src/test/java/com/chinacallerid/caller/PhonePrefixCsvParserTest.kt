@@ -35,6 +35,8 @@ class PhonePrefixCsvParserTest {
     @Test fun validatesPrefixAndRequiredFieldsButAllowsEmptyVirtualOperator() {
         assertTrue(PhonePrefixCsvParser.isValidRecord(listOf("1380013", "北京", "北京", "中国联通", "")))
         assertFalse(PhonePrefixCsvParser.isValidRecord(listOf("13800A3", "北京", "北京", "中国联通", "")))
+        assertFalse(PhonePrefixCsvParser.isValidRecord(listOf("2380013", "北京", "北京", "中国联通", "")))
+        assertFalse(PhonePrefixCsvParser.isValidRecord(listOf("0380013", "北京", "北京", "中国联通", "")))
         assertFalse(PhonePrefixCsvParser.isValidRecord(listOf("1380013", "", "北京", "中国联通", "")))
         assertFalse(PhonePrefixCsvParser.isValidRecord(listOf("1380013", "北京", "北京", "", "")))
         assertFalse(PhonePrefixCsvParser.isValidRecord(listOf("1380013", "北京", "北京", "中国联通")))
