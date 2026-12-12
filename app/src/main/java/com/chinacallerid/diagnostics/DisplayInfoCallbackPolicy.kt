@@ -1,11 +1,15 @@
 package com.chinacallerid.diagnostics
 
-/** Prevents queued callbacks from a previous SIM or stopped Activity overwriting current diagnostics. */
+/** Rejects queued callbacks from stopped listeners and previous SIM subscriptions. */
 internal object DisplayInfoCallbackPolicy {
     fun shouldApply(
         activityStarted: Boolean,
         currentSubscriptionId: Int,
-        listenerSubscriptionId: Int
+        listenerSubscriptionId: Int,
+        currentGeneration: Long,
+        listenerGeneration: Long
     ): Boolean =
-        activityStarted && currentSubscriptionId == listenerSubscriptionId
+        activityStarted &&
+            currentSubscriptionId == listenerSubscriptionId &&
+            currentGeneration == listenerGeneration
 }
