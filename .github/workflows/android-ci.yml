@@ -24,8 +24,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Unit tests and debug validation build
-        run: gradle testDebugUnitTest assembleDebug
+      - name: Unit tests, lint, and debug validation build
+        run: gradle testDebugUnitTest testReleaseUnitTest lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: debug-validation-only
