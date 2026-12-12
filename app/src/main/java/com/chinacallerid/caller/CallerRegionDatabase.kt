@@ -145,7 +145,37 @@ class CallerRegionDatabase private constructor(context: Context) :
             }
 
         fun initialize(context: Context) {
-            getInstance(context).writableDatabase
+            val database = getInstance(context).writableDatabase
+            validateDatabase(database)
+        }
+
+        /** Fail visibly on an incomplete or damaged index; never silently replace user data. */
+        private fun validateDatabase(db: SQLiteDatabase) {
+            val integrity = db.rawQuery("PRAGMA quick_check(1)", null).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else "no-result"
+            }
+            check(integrity == "ok") {
+                "Caller-region database integrity check failed: $integrity"
+            }
+
+            val metadata = mutableMapOf<String, String>()
+            db.rawQuery(
+                "SELECT key, value FROM database_metadata WHERE key IN ('dataset_state','dataset_rows','dataset_format')",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) metadata[cursor.getString(0)] = cursor.getString(1)
+            }
+            val actualRows = db.rawQuery("SELECT COUNT(*) FROM prefixes", null).use { cursor ->
+                check(cursor.moveToFirst()) { "Caller-region row count is unavailable" }
+                cursor.getLong(0)
+            }
+            val recordedRows = metadata["dataset_rows"]?.toLongOrNull()
+            check(recordedRows != null && recordedRows == actualRows) {
+                "Caller-region database row count mismatch: recorded=$recordedRows actual=$actualRows"
+            }
+            check(metadata["dataset_state"] in setOf("bundled", "legacy-preserved")) {
+                "Caller-region database metadata is missing or invalid"
+            }
         }
     }
 }
