@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
 import android.view.ViewGroup
 import android.widget.Button
@@ -18,6 +20,9 @@ import com.chinacallerid.diagnostics.NetworkDiagnostics
 
 class MainActivity : Activity() {
     private lateinit var report: TextView
+    private var telephonyCallback: TelephonyCallback? = null
+    private var displayNetworkType: Int? = null
+    private var overrideNetworkType: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,10 +48,65 @@ class MainActivity : Activity() {
             text = "启用来电筛选角色"
             setOnClickListener { requestScreeningRole() }
         }, matchWidth())
+        content.addView(Button(this).apply {
+            text = "分享诊断报告"
+            setOnClickListener {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "China Caller ID 网络诊断")
+                    putExtra(Intent.EXTRA_TEXT, report.text.toString())
+                }
+                startActivity(Intent.createChooser(send, "分享诊断报告"))
+            }
+        }, matchWidth())
         report = TextView(this).apply { textSize = 14f; setTextIsSelectable(true) }
         content.addView(report, matchWidth())
         setContentView(ScrollView(this).apply { addView(content) })
         refreshReport()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        startDisplayInfoListener()
+    }
+
+    override fun onStop() {
+        stopDisplayInfoListener()
+        super.onStop()
+    }
+
+    private fun startDisplayInfoListener() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || telephonyCallback != null) return
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return
+        val tm = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val callback = object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
+            override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
+                displayNetworkType = info.networkType
+                overrideNetworkType = info.overrideNetworkType
+                refreshReport()
+            }
+        }
+        try {
+            tm.registerTelephonyCallback(mainExecutor, callback)
+            telephonyCallback = callback
+        } catch (_: SecurityException) {
+            displayNetworkType = null
+            overrideNetworkType = null
+        } catch (_: IllegalStateException) {
+            displayNetworkType = null
+            overrideNetworkType = null
+        }
+    }
+
+    private fun stopDisplayInfoListener() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val callback = telephonyCallback ?: return
+            runCatching {
+                (getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager)
+                    .unregisterTelephonyCallback(callback)
+            }
+            telephonyCallback = null
+        }
     }
 
     private fun matchWidth() = LinearLayout.LayoutParams(
@@ -60,6 +120,7 @@ class MainActivity : Activity() {
             checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isEmpty()) {
+            startDisplayInfoListener()
             report.text = "所需诊断与通知权限已授权。\n\n" + report.text
         } else {
             requestPermissions(missing.toTypedArray(), REQUEST_PERMISSIONS)
@@ -92,7 +153,10 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_PERMISSIONS) refreshReport()
+        if (requestCode == REQUEST_PERMISSIONS) {
+            refreshReport()
+            startDisplayInfoListener()
+        }
     }
 
     private fun refreshReport() {
@@ -103,7 +167,7 @@ class MainActivity : Activity() {
         val network = if (permission) runCatching { tm.networkOperatorName }.getOrNull() else null
         report.text = NetworkDiagnostics.buildReport(
             Build.MODEL, Build.MANUFACTURER, Build.VERSION.RELEASE, Build.DISPLAY,
-            dataType, sim, network, permission
+            dataType, sim, network, permission, displayNetworkType, overrideNetworkType
         )
     }
 
