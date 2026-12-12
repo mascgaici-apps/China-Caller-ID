@@ -27,5 +27,11 @@ class PhoneNumberNormalizerTest {
         assertNull(PhoneNumberNormalizer.toNationalNumber("13800138000;ext=123"))
         assertNull(PhoneNumberNormalizer.toNationalNumber("＋8613800138000"))
         assertNull(PhoneNumberNormalizer.toNationalNumber("86+13800138000"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber(")13800138000("))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("(13800138000"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("13800138000)"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("((+86))13800138000"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("(+8(6))13800138000"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("-+8613800138000"))
     }
 }
