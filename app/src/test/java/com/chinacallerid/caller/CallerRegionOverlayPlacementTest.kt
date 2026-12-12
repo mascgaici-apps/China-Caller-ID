@@ -10,7 +10,8 @@ class CallerRegionOverlayPlacementTest {
             CallerRegionOverlayPosition(226, 410),
             CallerRegionOverlayPlacement.calculate(
                 numberLeft = 80, numberTop = 410, numberRight = 220, numberBottom = 438,
-                screenWidth = 720, labelWidth = 130, horizontalGap = 6, verticalGap = 2
+                screenWidth = 720, screenHeight = 1600,
+                labelWidth = 130, labelHeight = 28, horizontalGap = 6, verticalGap = 2
             )
         )
     }
@@ -21,18 +22,32 @@ class CallerRegionOverlayPlacementTest {
             CallerRegionOverlayPosition(540, 502),
             CallerRegionOverlayPlacement.calculate(
                 numberLeft = 570, numberTop = 470, numberRight = 690, numberBottom = 500,
-                screenWidth = 720, labelWidth = 180, horizontalGap = 6, verticalGap = 2
+                screenWidth = 720, screenHeight = 1600,
+                labelWidth = 180, labelHeight = 30, horizontalGap = 6, verticalGap = 2
             )
         )
     }
 
     @Test
-    fun clampsLabelAtLeftEdgeAndNeverReturnsNegativeCoordinates() {
+    fun movesLabelAboveWhenThereIsNoRoomBelow() {
         assertEquals(
-            CallerRegionOverlayPosition(0, 2),
+            CallerRegionOverlayPosition(40, 1468),
+            CallerRegionOverlayPlacement.calculate(
+                numberLeft = 40, numberTop = 1500, numberRight = 300, numberBottom = 1530,
+                screenWidth = 720, screenHeight = 1536,
+                labelWidth = 120, labelHeight = 30, horizontalGap = 6, verticalGap = 2
+            )
+        )
+    }
+
+    @Test
+    fun clampsLabelAtBothScreenEdges() {
+        assertEquals(
+            CallerRegionOverlayPosition(0, 148),
             CallerRegionOverlayPlacement.calculate(
                 numberLeft = -12, numberTop = -8, numberRight = 30, numberBottom = 0,
-                screenWidth = 100, labelWidth = 140, horizontalGap = 6, verticalGap = 2
+                screenWidth = 100, screenHeight = 150,
+                labelWidth = 140, labelHeight = 40, horizontalGap = 6, verticalGap = 2
             )
         )
     }
