@@ -198,7 +198,7 @@ class MainActivity : Activity() {
         val defaultDataSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
         if (telephonyCallback != null && callbackSubscriptionId == defaultDataSubscriptionId) return
         if (telephonyCallback != null) stopDisplayInfoListener()
-        val baseTelephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val baseTelephonyManager = getSystemService(TelephonyManager::class.java) ?: return
         val callbackManager = if (defaultDataSubscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
             runCatching { baseTelephonyManager.createForSubscriptionId(defaultDataSubscriptionId) }
                 .getOrNull() ?: baseTelephonyManager
@@ -239,9 +239,11 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val callback = telephonyCallback as? TelephonyCallback
             if (callback != null) {
-                val registeredManager = callbackTelephonyManager
-                    ?: (getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager)
-                runCatching { registeredManager.unregisterTelephonyCallback(callback) }
+                // The exact manager used during registration is retained with the callback.
+                // If it is absent, there is no safe manager to unregister against.
+                callbackTelephonyManager?.let { registeredManager ->
+                    runCatching { registeredManager.unregisterTelephonyCallback(callback) }
+                }
             }
         }
         telephonyCallback = null
@@ -314,18 +316,20 @@ class MainActivity : Activity() {
     }
 
     private fun refreshReport() {
-        val baseTelephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val baseTelephonyManager = getSystemService(TelephonyManager::class.java)
         val defaultDataSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
-        val tm = if (defaultDataSubscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
-            runCatching { baseTelephonyManager.createForSubscriptionId(defaultDataSubscriptionId) }
-                .getOrNull() ?: baseTelephonyManager
-        } else {
-            baseTelephonyManager
+        val tm = baseTelephonyManager?.let { base ->
+            if (defaultDataSubscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                runCatching { base.createForSubscriptionId(defaultDataSubscriptionId) }
+                    .getOrNull() ?: base
+            } else {
+                base
+            }
         }
         val permission = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
-        val dataType = if (permission) runCatching { tm.dataNetworkType }.getOrNull() else null
-        val sim = if (permission) runCatching { tm.simOperatorName }.getOrNull() else null
-        val network = if (permission) runCatching { tm.networkOperatorName }.getOrNull() else null
+        val dataType = if (permission) tm?.let { runCatching { it.dataNetworkType }.getOrNull() } else null
+        val sim = if (permission) tm?.let { runCatching { it.simOperatorName }.getOrNull() } else null
+        val network = if (permission) tm?.let { runCatching { it.networkOperatorName }.getOrNull() } else null
         val subscriptionSummary = buildSubscriptionSummary(permission)
         val radioVersion = runCatching { Build.getRadioVersion() }.getOrNull()
         val diagnostics = NetworkDiagnostics.buildReport(
@@ -381,7 +385,8 @@ class MainActivity : Activity() {
         if (activeSubscriptions.isEmpty()) return "未检测到已启用的 SIM 卡。"
 
         val defaultDataSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
-        val baseTelephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val baseTelephonyManager = getSystemService(TelephonyManager::class.java)
+            ?: return "系统未提供电话网络服务，无法读取各 SIM 卡网络信息。"
         return buildString {
             activeSubscriptions.sortedBy { it.simSlotIndex }.forEach { info ->
                 val perSimManager = runCatching {
