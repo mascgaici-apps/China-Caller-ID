@@ -6,14 +6,19 @@ import android.telecom.CallScreeningService
 
 /** The app is informational only: it must never alter the user's incoming-call behavior. */
 internal object CallerScreeningPolicy {
-    fun passThroughResponse(): CallScreeningService.CallResponse =
-        CallScreeningService.CallResponse.Builder()
+    fun passThroughResponse(): CallScreeningService.CallResponse {
+        val builder = CallScreeningService.CallResponse.Builder()
             .setDisallowCall(false)
             .setRejectCall(false)
             .setSkipCallLog(false)
             .setSkipNotification(false)
-            .setSilenceCall(false)
-            .build()
+
+        // setSilenceCall was added in API 29. Its default is false on API 26–28.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            builder.setSilenceCall(false)
+        }
+        return builder.build()
+    }
 
     /**
      * callDirection is only safe to read on Android 10+ (API 29).
