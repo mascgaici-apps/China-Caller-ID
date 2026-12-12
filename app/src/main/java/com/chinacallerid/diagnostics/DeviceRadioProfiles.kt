@@ -12,10 +12,10 @@ object DeviceRadioProfiles {
             model = "SM-F731N",
             publishedNrBands = listOf(
                 "n1", "n2", "n3", "n5", "n7", "n8", "n12", "n20", "n25",
-                "n66", "n38", "n40", "n41", "n77", "n78"
+                "n28", "n66", "n38", "n40", "n41", "n77", "n78"
             ),
-            // Samsung Korea's published SM-F731N specification does not list these bands.
-            unlistedChinaBands = listOf("n28", "n79")
+            // N79 is not listed in Samsung Korea's published SM-F731N specification.
+            unlistedChinaBands = listOf("n79")
         )
     )
 
