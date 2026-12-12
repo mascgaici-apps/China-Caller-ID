@@ -125,9 +125,8 @@ class CallerRegionOverlayService : AccessibilityService() {
             val bounds = Rect()
             node.getBoundsInScreen(bounds)
             if (!bounds.isEmpty && bounds.width() > 0 && bounds.height() > 0) {
-                PHONE_PATTERN.findAll(text).forEach { match ->
-                    val number = PhoneNumberNormalizer.toNationalNumber(match.value)
-                    if (number != null && output.size < MAX_LABELS) {
+                PhoneNumberTextMatcher.extractMainlandMobileNumbers(text).forEach { number ->
+                    if (output.size < MAX_LABELS) {
                         val key = "$number:${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
                         if (output.none { it.key == key }) {
                             output += VisibleNumber(number, key, Rect(bounds))
