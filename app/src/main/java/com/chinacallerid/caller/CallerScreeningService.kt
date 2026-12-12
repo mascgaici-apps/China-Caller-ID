@@ -13,6 +13,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Passes every call through immediately; region lookup runs asynchronously and never blocks ringing. */
 class CallerScreeningService : CallScreeningService() {
@@ -70,14 +71,17 @@ class CallerScreeningService : CallScreeningService() {
             .setCategory(Notification.CATEGORY_CALL)
             .setAutoCancel(true)
             .build()
-        runCatching { manager.notify(NOTIFICATION_ID, notification) }
+
+        // Give each result its own ID so a later call does not overwrite the previous
+        // caller-region notification while it is still visible in the notification shade.
+        runCatching { manager.notify(nextNotificationId.getAndIncrement(), notification) }
             .onFailure { Log.w(TAG, "Could not show caller region notification", it) }
     }
 
     companion object {
         private const val TAG = "ChinaCallerID"
         private const val CHANNEL_ID = "caller_region"
-        private const val NOTIFICATION_ID = 1001
+        private val nextNotificationId = AtomicInteger(1001)
 
         // A bounded queue prevents an unusual burst of calls from growing memory forever.
         // AbortPolicy is intentional: rejection is handled above without blocking telecom.
