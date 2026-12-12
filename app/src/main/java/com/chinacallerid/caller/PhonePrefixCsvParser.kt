@@ -48,6 +48,7 @@ internal object PhonePrefixCsvParser {
     fun isValidRecord(fields: List<String>): Boolean =
         fields.size == COLUMN_COUNT &&
             fields[0].length == PREFIX_LENGTH &&
+            fields[0][0] == '1' &&
             fields[0].all { it in '0'..'9' } &&
             fields[1].isNotBlank() &&
             fields[2].isNotBlank() &&
