@@ -173,7 +173,7 @@ class CallerRegionDatabase private constructor(context: Context) :
             check(recordedRows != null && recordedRows == actualRows) {
                 "Caller-region database row count mismatch: recorded=$recordedRows actual=$actualRows"
             }
-            check(metadata["dataset_state"] in setOf("bundled", "legacy-preserved")) {
+            check(metadata["dataset_state"]?.let { it == "bundled" || it == "legacy-preserved" } == true) {
                 "Caller-region database metadata is missing or invalid"
             }
         }
