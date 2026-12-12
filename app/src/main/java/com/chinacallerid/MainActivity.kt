@@ -2,6 +2,7 @@ package com.chinacallerid
 
 import android.Manifest
 import android.app.Activity
+import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -20,6 +21,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.chinacallerid.caller.CallerNotificationStatus
+import com.chinacallerid.caller.CallerRegionNotification
 import com.chinacallerid.diagnostics.NetworkDiagnostics
 import com.chinacallerid.diagnostics.DisplayInfoCallbackPolicy
 import com.chinacallerid.diagnostics.SubscriptionTelephonyManagerSelector
@@ -371,10 +374,22 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) {
             val notificationsGranted =
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            appendLine("通知权限：${if (notificationsGranted) "已授权" else "未授权（归属地通知无法显示）"}")
+            appendLine("通知运行时权限：${if (notificationsGranted) "已授权" else "未授权（归属地通知无法显示）"}")
         } else {
-            appendLine("通知权限：由系统版本管理")
+            appendLine("通知运行时权限：当前 Android 版本不单独提供")
         }
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        val appNotificationsEnabled = runCatching {
+            notificationManager?.areNotificationsEnabled()
+        }.getOrNull()
+        val callerChannelImportance = runCatching {
+            notificationManager?.getNotificationChannel(CallerRegionNotification.CHANNEL_ID)?.importance
+        }.getOrNull()
+        appendLine(
+            "来电归属地通知状态：${
+                CallerNotificationStatus.describe(appNotificationsEnabled, callerChannelImportance)
+            }"
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val roleManager = getSystemService(RoleManager::class.java)
             val screeningStatus = when {
