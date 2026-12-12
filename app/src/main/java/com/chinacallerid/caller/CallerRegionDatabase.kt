@@ -45,6 +45,7 @@ class CallerRegionDatabase private constructor(context: Context) :
     }
 
     fun lookup(rawNumber: String?): CallerRegion? {
+        ensureReady()
         val national = PhoneNumberNormalizer.toNationalNumber(rawNumber) ?: return null
         readableDatabase.rawQuery(
             "SELECT prefix, province, city, carrier, virtual_operator FROM prefixes WHERE prefix = ? LIMIT 1",
@@ -138,6 +139,7 @@ class CallerRegionDatabase private constructor(context: Context) :
         private const val CSV_HEADER = "prefix,province,city,carrier,virtual_operator"
 
         @Volatile private var instance: CallerRegionDatabase? = null
+        @Volatile private var validated = false
 
         fun getInstance(context: Context): CallerRegionDatabase =
             instance ?: synchronized(this) {
@@ -145,8 +147,17 @@ class CallerRegionDatabase private constructor(context: Context) :
             }
 
         fun initialize(context: Context) {
-            val database = getInstance(context).writableDatabase
-            validateDatabase(database)
+            getInstance(context).ensureReady()
+        }
+
+        private fun ensureReady() {
+            if (validated) return
+            synchronized(this) {
+                if (validated) return
+                val database = writableDatabase
+                validateDatabase(database)
+                validated = true
+            }
         }
 
         /** Fail visibly on an incomplete or damaged index; never silently replace user data. */
