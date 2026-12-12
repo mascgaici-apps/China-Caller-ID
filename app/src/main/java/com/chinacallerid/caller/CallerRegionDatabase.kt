@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.database.sqlite.SQLiteStatement
+import java.io.InputStream
 
 data class CallerRegion(
     val prefix: String,
@@ -19,8 +20,12 @@ data class CallerRegion(
 }
 
 /** Process-wide database; the application warms it away from the UI thread. */
-class CallerRegionDatabase private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
+class CallerRegionDatabase internal constructor(
+    context: Context,
+    databaseName: String,
+    private val minExpectedRows: Int,
+    private val assetStreamProvider: () -> InputStream
+) : SQLiteOpenHelper(context.applicationContext, databaseName, null, DB_VERSION) {
 
     private val appContext = context.applicationContext
 
@@ -136,7 +141,7 @@ class CallerRegionDatabase private constructor(context: Context) :
         )
         var imported = 0
         try {
-            appContext.assets.open(ASSET_NAME).bufferedReader(Charsets.UTF_8).useLines { lines ->
+            assetStreamProvider().bufferedReader(Charsets.UTF_8).useLines { lines ->
                 val iterator = lines.iterator()
                 check(iterator.hasNext() && iterator.next() == CSV_HEADER) {
                     "Caller-region asset has an invalid or missing header"
@@ -159,7 +164,7 @@ class CallerRegionDatabase private constructor(context: Context) :
         } finally {
             insert.close()
         }
-        check(imported >= MIN_EXPECTED_ROWS) {
+        check(imported >= minExpectedRows) {
             "Caller-region asset import incomplete: only $imported unique rows"
         }
         check(rowCount(db) == imported.toLong()) {
@@ -193,7 +198,9 @@ class CallerRegionDatabase private constructor(context: Context) :
 
         fun getInstance(context: Context): CallerRegionDatabase =
             instance ?: synchronized(this) {
-                instance ?: CallerRegionDatabase(context).also { instance = it }
+                instance ?: CallerRegionDatabase(
+                    context, DB_NAME, MIN_EXPECTED_ROWS
+                ) { context.applicationContext.assets.open(ASSET_NAME) }.also { instance = it }
             }
 
         fun initialize(context: Context) {
