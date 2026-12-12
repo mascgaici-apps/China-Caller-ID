@@ -29,6 +29,7 @@ class CallerRegionOverlayService : AccessibilityService() {
     private val overlays = linkedMapOf<String, View>()
     private var windowManager: WindowManager? = null
     private var scanScheduled = false
+    @Volatile private var destroyed = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -56,17 +57,19 @@ class CallerRegionOverlayService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        destroyed = true
+        mainHandler.removeCallbacksAndMessages(null)
         clearOverlays()
         lookupExecutor.shutdownNow()
         super.onDestroy()
     }
 
     private fun scheduleScan() {
-        if (scanScheduled) return
+        if (destroyed || scanScheduled) return
         scanScheduled = true
         mainHandler.postDelayed({
             scanScheduled = false
-            scanActiveWindow()
+            if (!destroyed) scanActiveWindow()
         }, SCAN_DELAY_MS)
     }
 
@@ -98,15 +101,19 @@ class CallerRegionOverlayService : AccessibilityService() {
             return
         }
         val requestGeneration = generation.incrementAndGet()
-        lookupExecutor.execute {
-            val results = candidates.mapNotNull { item ->
-                val region = runCatching {
-                    CallerRegionDatabase.getInstance(applicationContext).lookup(item.number)
-                }.getOrNull() ?: return@mapNotNull null
-                OverlayResult(item.key, item.bounds, region.displayName())
-            }
-            mainHandler.post {
-                if (requestGeneration == generation.get()) renderResults(results)
+        runCatching {
+            lookupExecutor.execute {
+                val results = candidates.mapNotNull { item ->
+                    val region = runCatching {
+                        CallerRegionDatabase.getInstance(applicationContext).lookup(item.number)
+                    }.getOrNull() ?: return@mapNotNull null
+                    OverlayResult(item.key, item.bounds, region.displayName())
+                }
+                if (!destroyed) {
+                    mainHandler.post {
+                        if (!destroyed && requestGeneration == generation.get()) renderResults(results)
+                    }
+                }
             }
         }
     }
