@@ -62,13 +62,12 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/china-caller-id-release.jks"
           test -s "$RUNNER_TEMP/china-caller-id-release.jks"
           keytool -list -keystore "$RUNNER_TEMP/china-caller-id-release.jks" \
             -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
       - name: Build signed release APK
         if: ${{ github.event_name != 'pull_request' && steps.signing_secrets.outputs.all_present == 'true' }}
         run: gradle assembleRelease
