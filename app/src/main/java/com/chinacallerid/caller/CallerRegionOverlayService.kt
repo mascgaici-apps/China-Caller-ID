@@ -187,7 +187,9 @@ class CallerRegionOverlayService : AccessibilityService() {
                     numberRight = result.bounds.right,
                     numberBottom = result.bounds.bottom,
                     screenWidth = resources.displayMetrics.widthPixels,
+                    screenHeight = resources.displayMetrics.heightPixels,
                     labelWidth = view.measuredWidth,
+                    labelHeight = view.measuredHeight,
                     horizontalGap = dp(6),
                     verticalGap = dp(2)
                 )
