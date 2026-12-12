@@ -410,7 +410,11 @@ class MainActivity : Activity() {
     }
 
     private fun buildSubscriptionSummary(hasPhoneStatePermission: Boolean): String {
-        if (!hasPhoneStatePermission) return "未授权电话状态权限，无法读取 SIM 卡槽信息。"
+        // Permission may have been revoked after refreshReport() computed its snapshot.
+        // Re-check immediately before the protected SubscriptionManager access.
+        if (!hasPhoneStatePermission ||
+            checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED
+        ) return "未授权电话状态权限，无法读取 SIM 卡槽信息。"
         val subscriptionManager = getSystemService(SubscriptionManager::class.java)
             ?: return "系统未提供 SIM 订阅管理服务。"
         val activeSubscriptions = runCatching {
