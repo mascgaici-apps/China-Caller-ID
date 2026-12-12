@@ -113,8 +113,12 @@ jobs:
             echo "::error::Release APK certificate does not match the organization certificate recorded from CoverOS"
             exit 1
           fi
+          EXPECTED_VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n1)"
+          EXPECTED_VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
+          test -n "$EXPECTED_VERSION_CODE"
+          test -n "$EXPECTED_VERSION_NAME"
           BADGING="$("$AAPT" dump badging "$APK")"
-          grep -Fq "package: name='com.chinacallerid' versionCode='2' versionName='0.2.0'" <<< "$BADGING"
+          grep -Fq "package: name='com.chinacallerid' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" <<< "$BADGING"
       - name: Upload signed release APK
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing_secrets.outputs.all_present == 'true' }}
         uses: actions/upload-artifact@v4
