@@ -34,6 +34,34 @@ object NetworkDiagnostics {
         else -> "其他覆盖类型（代码 $type）"
     }
 
+    /**
+     * Assess the strongest public Android signal available. NR can be reported as
+     * the actual data/display network type (SA) or as an override on an LTE anchor (NSA).
+     */
+    fun connectionAssessment(
+        dataNetworkType: Int?,
+        displayInfoNetworkType: Int?,
+        overrideNetworkType: Int?
+    ): String {
+        val hasNrOverride = overrideNetworkType in setOf(
+            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA,
+            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA_MMWAVE,
+            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED
+        )
+        if (hasNrOverride) {
+            return "判断：Android 当前回报了 NR 覆盖标记；即使主数据网络类型显示 LTE，也可能处于 NSA 5G 场景。"
+        }
+        if (displayInfoNetworkType == TelephonyManager.NETWORK_TYPE_NR ||
+            dataNetworkType == TelephonyManager.NETWORK_TYPE_NR
+        ) {
+            return "判断：Android 当前回报的数据或显示网络类型为 NR，符合 5G NR（可能为 SA）信号；仍需结合运营商网络状态确认。"
+        }
+        if (dataNetworkType == null && displayInfoNetworkType == null && overrideNetworkType == null) {
+            return "判断：当前没有可用的网络回调数据，不能据此认定有或没有 5G。"
+        }
+        return "判断：当前回报未显示 NR 网络类型或覆盖标记；这仍不能单独证明设备不具备 5G 注册能力。"
+    }
+
     fun buildReport(
         model: String, manufacturer: String, androidRelease: String, buildDisplay: String,
         dataNetworkType: Int?, simOperator: String?, networkOperator: String?,
@@ -57,14 +85,7 @@ object NetworkDiagnostics {
         appendLine("基带版本：${radioVersion?.takeIf { it.isNotBlank() } ?: "系统未提供"}")
         appendLine("SIM 卡与默认数据卡：")
         appendLine(subscriptionSummary)
-        when (overrideNetworkType) {
-            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA,
-            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA_MMWAVE,
-            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED ->
-                appendLine("判断：Android 当前回报了 NR 相关标记；即使主数据网络类型显示 LTE，也可能处于 NSA 5G 场景。")
-            null -> appendLine("判断：当前没有可用的显示网络回调数据，不能据此认定有或没有 5G。")
-            else -> appendLine("判断：当前回报未显示 NR 覆盖标记；这仍不能单独证明设备不具备 5G 注册能力。")
-        }
+        appendLine(connectionAssessment(dataNetworkType, displayInfoNetworkType, overrideNetworkType))
         appendLine("提示：TelephonyDisplayInfo 主要用于网络显示与运营商标记，不是基带完整状态或频段测量值。")
         appendLine()
         appendLine("5G 适配检查")
