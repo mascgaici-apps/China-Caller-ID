@@ -77,6 +77,8 @@ class CallerScreeningService : CallScreeningService() {
             .setContentTitle("来电归属地")
             .setContentText(region.displayName())
             .setCategory(Notification.CATEGORY_CALL)
+            // Caller-region information is private; redact it on a locked screen.
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .build()
 
