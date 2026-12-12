@@ -24,6 +24,13 @@ class PhoneNumberNormalizerTest {
         assertEquals("13800138000", PhoneNumberNormalizer.toNationalNumber("0086-138-0013-8000"))
     }
 
+    @Test fun rejectsInternationalNumbersThatAreNotMainlandChina() {
+        assertNull(PhoneNumberNormalizer.toNationalNumber("+1 380-013-8000"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("+44 1380 013800"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("(+1) 3800138000"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("+0086 13800138000"))
+    }
+
     @Test fun rejectsNonAsciiDigitsAndMisplacedPlusSigns() {
         assertNull(PhoneNumberNormalizer.toNationalNumber("＋8613800138000"))
         assertNull(PhoneNumberNormalizer.toNationalNumber("＋８６１３８００１３８０００"))
