@@ -59,6 +59,13 @@ class CallerRegionDatabaseMigrationTest {
                 assertEquals(true, cursor.moveToFirst())
                 assertEquals("1", cursor.getString(0))
             }
+            db.rawQuery(
+                "SELECT value FROM database_metadata WHERE key = ?",
+                arrayOf("dataset_format")
+            ).use { cursor ->
+                assertEquals(true, cursor.moveToFirst())
+                assertEquals("2", cursor.getString(0))
+            }
         }
     }
 }
