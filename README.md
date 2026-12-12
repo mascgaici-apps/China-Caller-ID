@@ -13,6 +13,12 @@ The bundled index currently covers seven-digit prefixes for mainland-China mobil
 
 Phone-prefix attribution is approximate. Number portability means the originally assigned carrier may differ from the current carrier. This is not subscriber identity verification.
 
+## In-app updates
+
+The app checks the latest stable GitHub Release for this repository when the user taps **检查软件更新**. Published releases must include the signed APK asset named `china-caller-id.apk`; the app validates the GitHub download URL before handing the APK to Android Download Manager. Android displays the download notification and retains control of installation confirmation. On Android 8 and later, the download/install source may need permission under **Install unknown apps**. The app never silently installs updates.
+
+To publish an update, increment both `versionCode` and `versionName` in `app/build.gradle.kts`, update `CHANGELOG.md`, commit to `main`, then push a matching version tag such as `v0.3.0`. The `Publish Android Release` workflow runs tests and lint, builds with the existing organization signing secrets, verifies the recorded certificate fingerprint and package identity, and publishes the APK as a GitHub Release asset. Keep the same application ID and organization signing key for every release. Do not distribute debug APKs as updates.
+
 ## Build
 ```bash
 python scripts/build_phone_prefix_asset.py
