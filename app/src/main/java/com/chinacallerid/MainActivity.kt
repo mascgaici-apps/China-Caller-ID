@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
+import android.telephony.SubscriptionManager
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
@@ -165,10 +166,42 @@ class MainActivity : Activity() {
         val dataType = if (permission) runCatching { tm.dataNetworkType }.getOrNull() else null
         val sim = if (permission) runCatching { tm.simOperatorName }.getOrNull() else null
         val network = if (permission) runCatching { tm.networkOperatorName }.getOrNull() else null
+        val subscriptionSummary = buildSubscriptionSummary(permission)
+        val radioVersion = runCatching { Build.getRadioVersion() }.getOrNull()
         report.text = NetworkDiagnostics.buildReport(
             Build.MODEL, Build.MANUFACTURER, Build.VERSION.RELEASE, Build.DISPLAY,
-            dataType, sim, network, permission, displayNetworkType, overrideNetworkType
+            dataType, sim, network, permission, displayNetworkType, overrideNetworkType,
+            subscriptionSummary, radioVersion
         )
+    }
+
+    private fun buildSubscriptionSummary(hasPhoneStatePermission: Boolean): String {
+        if (!hasPhoneStatePermission) return "未授权电话状态权限，无法读取 SIM 卡槽信息。"
+        val subscriptionManager = getSystemService(SubscriptionManager::class.java)
+            ?: return "系统未提供 SIM 订阅管理服务。"
+        val activeSubscriptions = runCatching {
+            subscriptionManager.activeSubscriptionInfoList
+        }.getOrNull() ?: return "当前无法读取有效 SIM 卡信息。"
+        if (activeSubscriptions.isEmpty()) return "未检测到已启用的 SIM 卡。"
+
+        val defaultDataSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
+        val baseTelephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        return buildString {
+            activeSubscriptions.sortedBy { it.simSlotIndex }.forEach { info ->
+                val perSimManager = runCatching {
+                    baseTelephonyManager.createForSubscriptionId(info.subscriptionId)
+                }.getOrNull()
+                val operator = runCatching { perSimManager?.simOperatorName }.getOrNull()
+                    ?.takeIf { it.isNotBlank() } ?: info.carrierName?.toString()?.takeIf { it.isNotBlank() } ?: "未知运营商"
+                val registeredNetwork = runCatching { perSimManager?.networkOperatorName }.getOrNull()
+                    ?.takeIf { it.isNotBlank() } ?: "不可读取"
+                val networkType = runCatching { perSimManager?.dataNetworkType }.getOrNull()
+                appendLine("SIM 卡槽 ${info.simSlotIndex + 1}：$operator")
+                appendLine("默认移动数据卡：${if (info.subscriptionId == defaultDataSubscriptionId) "是" else "否"}")
+                appendLine("该卡数据网络：${NetworkDiagnostics.networkTypeLabel(networkType)}")
+                appendLine("该卡注册运营商：$registeredNetwork")
+            }
+        }.trimEnd()
     }
 
     companion object {
