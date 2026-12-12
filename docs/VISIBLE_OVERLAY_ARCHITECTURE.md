@@ -17,8 +17,8 @@ The accessibility service is deliberately restricted in code to known dialer/in-
 
 ## Current implementation limits
 
-- A number is labeled only when a supported app exposes it as text or content description and it can be normalized as a mainland-China mobile number.
-- Call-log rows can expose repeated numbers, and labels are positioned using the bounds of the matching accessibility node. The service is not allowed to mutate the native call-log row.
+- A number is labeled only when a supported app exposes it as text or content description and it can be normalized as a mainland-China mobile number. The current allowlist includes Samsung/Android dialers, in-call UI, contacts, and selected messaging apps; it does not scan arbitrary apps globally.
+- Call-log rows can expose repeated numbers, and labels are positioned beside the matching accessibility node, with an edge-aware fallback above or below when the screen is crowded. Placement logic has unit tests for horizontal and vertical boundaries. The service is not allowed to mutate the native call-log row.
 - The Samsung in-call UI may run in a separate package or protected window. If its node tree is unavailable, exact anchoring cannot be guaranteed. A later device-specific validation is required before claiming lock-screen and incoming-call coverage.
 - Some app surfaces hide phone numbers from accessibility services. Those surfaces cannot be labeled by this method.
 - This branch is a foundation for validation, not a claim that every Samsung One UI 8.5 screen has been verified.
@@ -28,7 +28,7 @@ The accessibility service is deliberately restricted in code to known dialer/in-
 Use the Samsung Galaxy Z Flip5 SM-F731N on Android 16 / One UI 8.5:
 
 - Verify the actual package name and accessibility root for incoming call, active call, dial pad, recent calls, and number details.
-- Verify the number node's text and screen bounds in each surface.
+- Verify the actual package name, number node text, and screen bounds in each surface, including Contacts and Messages if those surfaces are part of the test.
 - Confirm a single label per visible number, no row mismatch, no clipping at screen edges, and correct repositioning after scroll, rotation, inner/cover display changes, and window transitions.
 - Verify the incoming-call overlay while locked and unlocked.
 - Verify labels do not cover answer/end controls and do not intercept touch.
