@@ -38,8 +38,11 @@ class CallerRegionOverlayService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val packageName = event.packageName?.toString() ?: return
-        if (packageName == packageNameSelf || packageName !in supportedDialerPackages) {
-            clearOverlays()
+        if (packageName == packageNameSelf) return
+        if (packageName !in supportedDialerPackages) {
+            // Content-change events from the status bar or other transient system UI
+            // must not make labels flicker. A real foreground-window switch clears them.
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) clearOverlays()
             return
         }
         scheduleScan()
@@ -70,6 +73,13 @@ class CallerRegionOverlayService : AccessibilityService() {
             return
         }
         val root = rootInActiveWindow ?: run {
+            clearOverlays()
+            return
+        }
+        val activePackage = root.packageName?.toString()
+        if (activePackage !in supportedDialerPackages) {
+            @Suppress("DEPRECATION")
+            root.recycle()
             clearOverlays()
             return
         }
@@ -215,7 +225,10 @@ class CallerRegionOverlayService : AccessibilityService() {
         private const val MAX_TREE_DEPTH = 24
         private val supportedDialerPackages = setOf(
             "com.samsung.android.dialer",
+            "com.samsung.android.incallui",
+            "com.samsung.android.app.telephonyui",
             "com.android.dialer",
+            "com.android.incallui",
             "com.android.phone"
         )
         private val PHONE_PATTERN = Regex("""(?:\+?86[ -]?)?1[3-9](?:[ -]?\d){9}""")
