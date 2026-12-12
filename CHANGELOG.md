@@ -30,4 +30,4 @@
 - Added SM-F731N published NR-band diagnostics and basic China Unicom network observations.
 - Added unit tests for number normalization, network type labels, and device radio profiles.
 
-This is an engineering preview, not a production or device-validated release. Release signing and real-device verification remain pending.
+This project has a signed GitHub Release with organization certificate verification. Real-device caller-ID, network-diagnostics, and in-app update acceptance testing are still pending.
