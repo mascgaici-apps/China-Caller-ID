@@ -204,11 +204,19 @@ class MainActivity : Activity() {
         if (telephonyCallback != null && callbackSubscriptionId == defaultDataSubscriptionId) return
         if (telephonyCallback != null) stopDisplayInfoListener()
         val baseTelephonyManager = getSystemService(TelephonyManager::class.java) ?: return
-        val callbackManager = if (defaultDataSubscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
-            runCatching { baseTelephonyManager.createForSubscriptionId(defaultDataSubscriptionId) }
-                .getOrNull() ?: baseTelephonyManager
-        } else {
-            baseTelephonyManager
+        val callbackManager = SubscriptionTelephonyManagerSelector.select(
+            baseTelephonyManager,
+            defaultDataSubscriptionId,
+            SubscriptionManager.INVALID_SUBSCRIPTION_ID
+        ) { manager, subscriptionId ->
+            manager.createForSubscriptionId(subscriptionId)
+        } ?: run {
+            // Without a valid subscription-specific manager, do not attach the
+            // default-data callback to an arbitrary SIM.
+            callbackSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+            displayNetworkType = null
+            overrideNetworkType = null
+            return
         }
         val listenerSubscriptionId = defaultDataSubscriptionId
         val listenerGeneration = ++displayCallbackGeneration
@@ -332,11 +340,12 @@ class MainActivity : Activity() {
         val baseTelephonyManager = getSystemService(TelephonyManager::class.java)
         val defaultDataSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
         val tm = baseTelephonyManager?.let { base ->
-            if (defaultDataSubscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
-                runCatching { base.createForSubscriptionId(defaultDataSubscriptionId) }
-                    .getOrNull() ?: base
-            } else {
-                base
+            SubscriptionTelephonyManagerSelector.select(
+                base,
+                defaultDataSubscriptionId,
+                SubscriptionManager.INVALID_SUBSCRIPTION_ID
+            ) { manager, subscriptionId ->
+                manager.createForSubscriptionId(subscriptionId)
             }
         }
         val permission = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
@@ -414,9 +423,13 @@ class MainActivity : Activity() {
             ?: return "系统未提供电话网络服务，无法读取各 SIM 卡网络信息。"
         return buildString {
             activeSubscriptions.sortedBy { it.simSlotIndex }.forEach { info ->
-                val perSimManager = runCatching {
-                    baseTelephonyManager.createForSubscriptionId(info.subscriptionId)
-                }.getOrNull()
+                val perSimManager = SubscriptionTelephonyManagerSelector.select(
+                    baseTelephonyManager,
+                    info.subscriptionId,
+                    SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                ) { manager, subscriptionId ->
+                    manager.createForSubscriptionId(subscriptionId)
+                }
                 val operator = runCatching { perSimManager?.simOperatorName }.getOrNull()
                     ?.takeIf { it.isNotBlank() } ?: info.carrierName?.toString()?.takeIf { it.isNotBlank() } ?: "未知运营商"
                 val registeredNetwork = runCatching { perSimManager?.networkOperatorName }.getOrNull()
