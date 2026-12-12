@@ -43,6 +43,7 @@ class CallerRegionDatabase private constructor(context: Context) :
             } else {
                 putMetadata(db, "dataset_state", "legacy-preserved")
                 putMetadata(db, "dataset_rows", rowCount(db).toString())
+                putMetadata(db, "dataset_format", "2")
             }
         }
     }
@@ -103,6 +104,9 @@ class CallerRegionDatabase private constructor(context: Context) :
         }
         check(metadata["dataset_state"]?.let { it == "bundled" || it == "legacy-preserved" } == true) {
             "Caller-region database metadata is missing or invalid"
+        }
+        check(metadata["dataset_format"] == "2") {
+            "Caller-region database format metadata is missing or unsupported"
         }
     }
 
