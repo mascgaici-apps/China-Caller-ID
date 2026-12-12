@@ -22,6 +22,7 @@ import com.chinacallerid.diagnostics.NetworkDiagnostics
 class MainActivity : Activity() {
     private lateinit var report: TextView
     private var telephonyCallback: Any? = null
+    private var callbackTelephonyManager: TelephonyManager? = null
     private var displayNetworkType: Int? = null
     private var overrideNetworkType: Int? = null
 
@@ -81,7 +82,14 @@ class MainActivity : Activity() {
     private fun startDisplayInfoListener() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || telephonyCallback != null) return
         if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return
-        val tm = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val baseTelephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val defaultDataSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
+        val callbackManager = if (defaultDataSubscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+            runCatching { baseTelephonyManager.createForSubscriptionId(defaultDataSubscriptionId) }
+                .getOrNull() ?: baseTelephonyManager
+        } else {
+            baseTelephonyManager
+        }
         val callback = object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
             override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
                 displayNetworkType = info.networkType
@@ -90,8 +98,9 @@ class MainActivity : Activity() {
             }
         }
         try {
-            tm.registerTelephonyCallback(mainExecutor, callback)
+            callbackManager.registerTelephonyCallback(mainExecutor, callback)
             telephonyCallback = callback
+            callbackTelephonyManager = callbackManager
         } catch (_: SecurityException) {
             displayNetworkType = null
             overrideNetworkType = null
@@ -104,11 +113,11 @@ class MainActivity : Activity() {
     private fun stopDisplayInfoListener() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val callback = telephonyCallback as? TelephonyCallback ?: return
-            runCatching {
-                (getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager)
-                    .unregisterTelephonyCallback(callback)
-            }
+            val registeredManager = callbackTelephonyManager
+                ?: (getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager)
+            runCatching { registeredManager.unregisterTelephonyCallback(callback) }
             telephonyCallback = null
+            callbackTelephonyManager = null
         }
     }
 
