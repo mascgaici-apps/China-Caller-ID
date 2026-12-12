@@ -9,6 +9,7 @@ import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import android.util.Log
+import java.util.concurrent.Executors
 
 /** Passes every call through immediately; region lookup runs asynchronously and never blocks ringing. */
 class CallerScreeningService : CallScreeningService() {
@@ -30,11 +31,11 @@ class CallerScreeningService : CallScreeningService() {
 
         if (details.callDirection == Call.Details.DIRECTION_INCOMING) {
             val number = details.handle?.schemeSpecificPart ?: return
-            Thread({
-                runCatching { CallerRegionDatabase(this).use { it.lookup(number) } }
+            lookupExecutor.execute {
+                runCatching { CallerRegionDatabase.getInstance(applicationContext).lookup(number) }
                     .onSuccess { region -> if (region != null) showRegionNotification(region) }
                     .onFailure { Log.w(TAG, "Caller region lookup failed", it) }
-            }, "caller-region-lookup").apply { isDaemon = true }.start()
+            }
         }
     }
 
@@ -67,5 +68,8 @@ class CallerScreeningService : CallScreeningService() {
     companion object {
         private const val TAG = "ChinaCallerID"
         private const val CHANNEL_ID = "caller_region"
+        private val lookupExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "caller-region-lookup").apply { isDaemon = true }
+        }
     }
 }
