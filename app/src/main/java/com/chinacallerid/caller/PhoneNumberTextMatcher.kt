@@ -6,7 +6,7 @@ package com.chinacallerid.caller
  * for the mainland number embedded in its tail.
  */
 object PhoneNumberTextMatcher {
-    private val tokenPattern = Regex("""(?<![A-Za-z0-9])\\+?[0-9][0-9+().\\s\\-\\u2010-\\u2015\\u2212\\uFF0D]{6,22}[0-9](?![A-Za-z0-9])""")
+    private val tokenPattern = Regex("""(?<![A-Za-z0-9])\+?[0-9][0-9+().\s\-\u2010-\u2015\u2212\uFF0D]{6,22}[0-9](?![A-Za-z0-9])""")
 
     fun extractMainlandMobileNumbers(text: String?): List<String> {
         if (text.isNullOrBlank()) return emptyList()
