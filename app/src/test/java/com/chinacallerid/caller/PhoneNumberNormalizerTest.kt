@@ -19,6 +19,18 @@ class PhoneNumberNormalizerTest {
         assertNull(PhoneNumberNormalizer.toNationalNumber("1380013"))
     }
 
+    @Test fun acceptsCountryCodeWithCommonSeparators() {
+        assertEquals("13800138000", PhoneNumberNormalizer.toNationalNumber("+86 (138) 0013-8000"))
+        assertEquals("13800138000", PhoneNumberNormalizer.toNationalNumber("0086-138-0013-8000"))
+    }
+
+    @Test fun rejectsNonAsciiDigitsAndMisplacedPlusSigns() {
+        assertNull(PhoneNumberNormalizer.toNationalNumber("＋8613800138000"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("＋８６１３８００１３８０００"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("86+13800138000"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("++8613800138000"))
+    }
+
     @Test fun rejectsEmptyAndMalformedValues() {
         assertNull(PhoneNumberNormalizer.toNationalNumber(null))
         assertNull(PhoneNumberNormalizer.toNationalNumber("abc"))
