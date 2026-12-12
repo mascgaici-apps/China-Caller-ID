@@ -36,10 +36,10 @@ class CallerRegionDatabase(context: Context) :
 
     fun lookup(rawNumber: String?): CallerRegion? {
         val national = PhoneNumberNormalizer.toNationalNumber(rawNumber) ?: return null
+        val prefix = national.take(7)
         readableDatabase.rawQuery(
-            """SELECT prefix, province, city, carrier, virtual_operator FROM prefixes
-               WHERE ? LIKE prefix || '%' ORDER BY LENGTH(prefix) DESC LIMIT 1""",
-            arrayOf(national)
+            "SELECT prefix, province, city, carrier, virtual_operator FROM prefixes WHERE prefix = ? LIMIT 1",
+            arrayOf(prefix)
         ).use { cursor ->
             if (!cursor.moveToFirst()) return null
             return CallerRegion(
@@ -57,7 +57,6 @@ class CallerRegionDatabase(context: Context) :
             carrier TEXT NOT NULL,
             virtual_operator TEXT NOT NULL DEFAULT ''
         )""".trimIndent())
-        db.execSQL("CREATE INDEX idx_prefix_length ON prefixes(prefix)")
     }
 
     private fun importBundledCsv(db: SQLiteDatabase) {
