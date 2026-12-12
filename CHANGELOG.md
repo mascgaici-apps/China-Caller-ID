@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 - Update validation hardening
+
+- Validate APK asset MIME type and reject non-standard GitHub download ports or URL credentials.
+- Validate the release page as an HTTPS URL on the official GitHub host.
+- Add regression tests for invalid APK metadata and download endpoints.
+
+
 ## 0.3.0 - In-app GitHub updates
 
 - Add an in-app check for the latest stable GitHub Release.
