@@ -28,7 +28,12 @@ The release build reads signing credentials only from environment variables:
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-For GitHub Actions, add repository Actions secrets named `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Store the base64-encoded keystore in `ANDROID_KEYSTORE_BASE64`; the workflow decodes it only into the runner's temporary directory and uploads a signed release APK only when all four secrets are present. Without signing credentials, release tasks fail rather than silently producing an unsigned release. Debug CI artifacts are validation-only and must not be distributed as upgrades.
+For GitHub Actions, this repository reuses the organization-level Actions secrets already used by CoverOS:
+- `SIGNING_KEYSTORE_BASE64`: base64-encoded shared organization keystore.
+- `SIGNING_STORE_PASSWORD`: keystore password.
+- `SIGNING_KEY_PASSWORD`: private-key password.
+
+The workflow discovers the single private-key alias from the keystore rather than assuming a particular alias name. It decodes the keystore only into the runner's temporary directory, verifies that the private key can be unlocked, builds the signed release APK, and checks its certificate SHA-256 against `signing/release-certificate.sha256` before uploading it. Debug CI artifacts are validation-only and must not be distributed as upgrades.
 
 Create and back up one long-lived release keystore before the first public release. Never rotate or replace it for routine updates: Android requires the same signing identity for in-place upgrades. Keep the keystore and passwords out of the repository, chat, build logs, and public artifacts. Increment `versionCode` for every published update.
 
