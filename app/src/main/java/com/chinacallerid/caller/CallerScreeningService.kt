@@ -34,11 +34,21 @@ class CallerScreeningService : CallScreeningService() {
         }
 
         if (details.callDirection == Call.Details.DIRECTION_INCOMING) {
-            val number = details.handle?.schemeSpecificPart ?: return
+            // Only interpret telephone URIs as phone numbers. SIP and other handles are
+            // deliberately ignored after the call has already been passed through.
+            val number = details.handle
+                ?.takeIf { it.scheme.equals("tel", ignoreCase = true) }
+                ?.schemeSpecificPart
+                ?: return
             try {
                 lookupExecutor.execute {
                     runCatching { CallerRegionDatabase.getInstance(applicationContext).lookup(number) }
-                        .onSuccess { region -> if (region != null) showRegionNotification(region) }
+                        .onSuccess { region ->
+                            if (region != null) {
+                                runCatching { showRegionNotification(region) }
+                                    .onFailure { Log.w(TAG, "Could not show caller region notification", it) }
+                            }
+                        }
                         .onFailure { Log.w(TAG, "Caller region lookup failed", it) }
                 }
             } catch (rejected: RejectedExecutionException) {
@@ -54,18 +64,22 @@ class CallerScreeningService : CallScreeningService() {
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
 
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26) {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        if (!manager.areNotificationsEnabled()) return
+
+        // Respect a channel the user has disabled. Creating a channel repeatedly is
+        // unnecessary and cannot restore a channel whose importance the user set to NONE.
+        val existingChannel = manager.getNotificationChannel(CHANNEL_ID)
+        if (existingChannel == null) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "来电归属地", NotificationManager.IMPORTANCE_HIGH)
             )
+        } else if (existingChannel.importance == NotificationManager.IMPORTANCE_NONE) {
+            return
         }
-        val notification = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-        }.setSmallIcon(android.R.drawable.sym_call_incoming)
+
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentTitle("来电归属地")
             .setContentText(region.displayName())
             .setCategory(Notification.CATEGORY_CALL)
