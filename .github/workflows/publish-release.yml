@@ -1,0 +1,132 @@
+name: Publish Android Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build offline caller-region dataset
+        run: python scripts/build_phone_prefix_asset.py
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Validate release tag and version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
+          VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n1)"
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          test -n "$VERSION_NAME"
+          test -n "$VERSION_CODE"
+          if [ "$TAG_VERSION" != "$VERSION_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match app version $VERSION_NAME"
+            exit 1
+          fi
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Check organization release signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" || { echo "::error::Missing organization keystore secret"; exit 1; }
+          test -n "$STORE_PASSWORD" || { echo "::error::Missing organization store password"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "::error::Missing organization key password"; exit 1; }
+
+      - name: Prepare organization signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" > "$RUNNER_TEMP/keystore-list.txt"
+          mapfile -t ALIASES < <(awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1}' "$RUNNER_TEMP/keystore-list.txt")
+          rm -f "$RUNNER_TEMP/keystore-list.txt"
+          if [ "${#ALIASES[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one private key in the organization keystore"
+            exit 1
+          fi
+          KEY_ALIAS="${ALIASES[0]}"
+          keytool -certreq -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" \
+            -alias "$KEY_ALIAS" -keypass "$KEY_PASSWORD" -file "$RUNNER_TEMP/signing-check.csr" >/dev/null 2>&1
+          rm -f "$RUNNER_TEMP/signing-check.csr"
+          echo "keystore_path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+          echo "key_alias=$KEY_ALIAS" >> "$GITHUB_OUTPUT"
+
+      - name: Test, lint, and build signed APK
+        run: gradle testDebugUnitTest testReleaseUnitTest lintDebug lintRelease assembleRelease
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ steps.signing.outputs.key_alias }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+
+      - name: Verify signature and package identity
+        env:
+          EXPECTED_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          EXPECTED_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          BUILD_TOOLS_VERSION="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
+          APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt"
+          SIGNATURE_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          printf '%s\n' "$SIGNATURE_OUTPUT"
+          EXPECTED_CERT="$(tr -d '\r\n' < signing/release-certificate.sha256)"
+          ACTUAL_CERT="$(awk '/certificate SHA-256 digest:/ {print $NF; exit}' <<< "$SIGNATURE_OUTPUT")"
+          if [ -z "$EXPECTED_CERT" ] || [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
+            echo "::error::APK certificate does not match the established organization signing certificate"
+            exit 1
+          fi
+          BADGING="$("$AAPT" dump badging "$APK")"
+          grep -Fq "package: name='com.chinacallerid' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" <<< "$BADGING"
+          cp "$APK" "$RUNNER_TEMP/china-caller-id.apk"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/china-caller-id.apk#China Caller ID $VERSION_NAME APK" \
+            --title "China Caller ID $VERSION_NAME" \
+            --notes-file CHANGELOG.md
+
+      - name: Remove private signing material
+        if: always()
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
+        run: rm -f "$KEYSTORE_PATH" "$RUNNER_TEMP/signing-check.csr"
