@@ -18,10 +18,10 @@ object PhoneNumberNormalizer {
             value.count { it == '(' } != value.count { it == ')' } ||
             value.count { it == '(' } > 1 ||
             (openIndex >= 0 && !hasOnePair) ||
-            value.any { !it.isAsciiDigit() && it !in "+-(). " }
+            value.any { !it.isAsciiDigit() && it !in "+-()." && !it.isWhitespace() && !it.isUnicodePhoneDash() }
         ) return null
 
-        var digits = value.filter { it in '0'..'9' }
+        var digits = value.filter { it.isAsciiDigit() }
         if (plusIndex >= 0) {
             // A leading plus denotes an international number. Never interpret +1…,
             // +44…, etc. as a mainland mobile merely because it has 11 digits.
@@ -36,4 +36,7 @@ object PhoneNumberNormalizer {
     }
 
     private fun Char.isAsciiDigit(): Boolean = this in '0'..'9'
+
+    private fun Char.isUnicodePhoneDash(): Boolean =
+        this in '\u2010'..'\u2015' || this == '\u2212' || this == '\uFF0D'
 }
