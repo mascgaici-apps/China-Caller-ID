@@ -20,7 +20,7 @@ import com.chinacallerid.diagnostics.NetworkDiagnostics
 
 class MainActivity : Activity() {
     private lateinit var report: TextView
-    private var telephonyCallback: TelephonyCallback? = null
+    private var telephonyCallback: Any? = null
     private var displayNetworkType: Int? = null
     private var overrideNetworkType: Int? = null
 
@@ -100,7 +100,7 @@ class MainActivity : Activity() {
 
     private fun stopDisplayInfoListener() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val callback = telephonyCallback ?: return
+            val callback = telephonyCallback as? TelephonyCallback ?: return
             runCatching {
                 (getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager)
                     .unregisterTelephonyCallback(callback)
