@@ -135,7 +135,7 @@ class CallerRegionDatabase internal constructor(
     /** Runs inside SQLiteOpenHelper's create/upgrade transaction; any malformed row aborts it. */
     private fun importBundledCsv(db: SQLiteDatabase) {
         val insert: SQLiteStatement = db.compileStatement(
-            """INSERT OR IGNORE INTO prefixes
+            """INSERT INTO prefixes
                (prefix,province,city,carrier,virtual_operator) VALUES(?,?,?,?,?)"""
         )
         var imported = 0
