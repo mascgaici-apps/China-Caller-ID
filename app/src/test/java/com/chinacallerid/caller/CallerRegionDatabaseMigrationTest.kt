@@ -31,14 +31,12 @@ class CallerRegionDatabaseMigrationTest {
     @Test
     fun upgradesVersionOneDatabaseAndPreservesExistingRows() {
         createLegacyDatabase(version = 1, includeVirtualOperator = false)
-
         assertMigratedLegacyRow()
     }
 
     @Test
     fun upgradesVersionTwoDatabaseAndPreservesExistingRows() {
         createLegacyDatabase(version = 2, includeVirtualOperator = true)
-
         assertMigratedLegacyRow()
     }
 
@@ -104,14 +102,12 @@ class CallerRegionDatabaseMigrationTest {
     }
 
     private fun clearSingleton() {
-        val companion = CallerRegionDatabase::class.java
-            .getDeclaredField("Companion")
+        // Kotlin stores the companion property's backing field on the outer class.
+        val instanceField = CallerRegionDatabase::class.java
+            .getDeclaredField("instance")
             .apply { isAccessible = true }
-            .get(null)
-        val instanceField = companion.javaClass.getDeclaredField("instance")
-            .apply { isAccessible = true }
-        (instanceField.get(companion) as? CallerRegionDatabase)?.close()
-        instanceField.set(companion, null)
+        (instanceField.get(null) as? CallerRegionDatabase)?.close()
+        instanceField.set(null, null)
     }
 
     companion object {
