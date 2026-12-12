@@ -31,7 +31,8 @@ object NetworkDiagnostics {
         model: String, manufacturer: String, androidRelease: String, buildDisplay: String,
         dataNetworkType: Int?, simOperator: String?, networkOperator: String?,
         phoneStatePermission: Boolean, displayInfoNetworkType: Int? = null,
-        overrideNetworkType: Int? = null
+        overrideNetworkType: Int? = null, subscriptionSummary: String = "未采集",
+        radioVersion: String? = null
     ): String = buildString {
         appendLine("设备诊断")
         appendLine("厂商：$manufacturer")
@@ -46,6 +47,9 @@ object NetworkDiagnostics {
         appendLine("数据网络类型：${networkTypeLabel(dataNetworkType)}")
         appendLine("TelephonyDisplayInfo 网络类型：${networkTypeLabel(displayInfoNetworkType)}")
         appendLine("NSA / 5G 覆盖标记：${overrideNetworkTypeLabel(overrideNetworkType)}")
+        appendLine("基带版本：${radioVersion?.takeIf { it.isNotBlank() } ?: "系统未提供"}")
+        appendLine("SIM 卡与默认数据卡：")
+        appendLine(subscriptionSummary)
         when (overrideNetworkType) {
             3,
             5 ->
