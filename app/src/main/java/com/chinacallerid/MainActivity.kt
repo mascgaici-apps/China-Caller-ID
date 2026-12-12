@@ -252,6 +252,8 @@ class MainActivity : Activity() {
         overrideNetworkType = null
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun matchWidth() = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
     ).apply { topMargin = 12 }
@@ -276,6 +278,10 @@ class MainActivity : Activity() {
             return
         }
         val manager = getSystemService(RoleManager::class.java)
+        if (manager == null) {
+            report.text = "系统来电筛选角色服务不可用。\\n\\n" + report.text
+            return
+        }
         if (!manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
             report.text = "系统未提供来电筛选角色。\n\n" + report.text
         } else if (manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
