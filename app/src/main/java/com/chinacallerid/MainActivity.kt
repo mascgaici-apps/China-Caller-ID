@@ -7,6 +7,7 @@ import android.app.DownloadManager
 import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -15,6 +16,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.provider.Settings
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
@@ -28,6 +30,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.chinacallerid.caller.CallerNotificationStatus
 import com.chinacallerid.caller.CallerRegionNotification
+import com.chinacallerid.caller.CallerRegionOverlayService
 import com.chinacallerid.diagnostics.NetworkDiagnostics
 import com.chinacallerid.diagnostics.DisplayInfoCallbackPolicy
 
@@ -57,10 +60,18 @@ class MainActivity : Activity() {
         }
         content.addView(TextView(this).apply { text = "China Caller ID"; textSize = 26f })
         content.addView(TextView(this).apply {
-            text = "来电归属地 · 中国联通 5G 诊断"
+            text = "号码归属地自动悬浮显示 · 中国联通 5G 诊断"
             textSize = 15f
             setPadding(0, 8, 0, 20)
         })
+        content.addView(Button(this).apply {
+            text = "开启号码归属地悬浮窗"
+            setOnClickListener { requestOverlayPermission() }
+        }, matchWidth())
+        content.addView(Button(this).apply {
+            text = "启用电话界面识别服务"
+            setOnClickListener { explainAndOpenAccessibilitySettings() }
+        }, matchWidth())
         content.addView(Button(this).apply {
             text = "授权网络诊断与通知权限"
             setOnClickListener { requestAppPermissions() }
@@ -70,7 +81,7 @@ class MainActivity : Activity() {
             setOnClickListener { refreshReport() }
         }, matchWidth())
         content.addView(Button(this).apply {
-            text = "启用来电筛选角色"
+            text = "启用来电筛选角色（通知辅助）"
             setOnClickListener { requestScreeningRole() }
         }, matchWidth())
         content.addView(Button(this).apply {
@@ -93,8 +104,6 @@ class MainActivity : Activity() {
         val root = ScrollView(this).apply {
             addView(content)
             if (Build.VERSION.SDK_INT >= 35) {
-                // Android 15+ enforces edge-to-edge for apps targeting API 35.
-                // Keep the scrollable content clear of system bars and display cutouts.
                 setOnApplyWindowInsetsListener { view, insets ->
                     val safeInsets = insets.getInsets(
                         WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
@@ -118,7 +127,6 @@ class MainActivity : Activity() {
         registerSubscriptionsChangedListener()
         registerDefaultDataSubscriptionReceiver()
         startDisplayInfoListener()
-        // Refresh permission/role and SIM state when returning from system settings.
         refreshReport()
     }
 
@@ -128,6 +136,44 @@ class MainActivity : Activity() {
         unregisterSubscriptionsChangedListener()
         stopDisplayInfoListener()
         super.onStop()
+    }
+
+    private fun requestOverlayPermission() {
+        if (Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "悬浮窗权限已授权。", Toast.LENGTH_SHORT).show()
+            refreshReport()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("允许显示归属地标签")
+            .setMessage("需要允许 China Caller ID 显示在其他应用上层，才能把半透明归属地标签放在电话界面号码旁。标签不可点击、不拦截电话操作，关闭此权限即可停止显示。")
+            .setNegativeButton("暂不") { dialog, _ -> dialog.dismiss() }
+            .setPositiveButton("前往设置") { _, _ ->
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                )
+            }
+            .show()
+    }
+
+    private fun explainAndOpenAccessibilitySettings() {
+        AlertDialog.Builder(this)
+            .setTitle("启用电话界面号码识别")
+            .setMessage("此服务只在三星电话、Android 电话拨号器等支持的电话界面中读取当前可见的文字和位置，用于识别号码并在本机查询归属地。屏幕内容和号码不会上传，也不会执行点击、接听、挂断或拨号操作。Android 要求你在无障碍设置中手动启用此服务。")
+            .setNegativeButton("暂不") { dialog, _ -> dialog.dismiss() }
+            .setPositiveButton("打开无障碍设置") { _, _ ->
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .show()
+    }
+
+    private fun isOverlayAccessibilityEnabled(): Boolean {
+        val expected = ComponentName(this, CallerRegionOverlayService::class.java)
+            .flattenToString()
+        val enabled = Settings.Secure.getString(
+            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
     }
 
     private fun registerSubscriptionsChangedListener() {
@@ -148,9 +194,7 @@ class MainActivity : Activity() {
             subscriptionManager = manager
             subscriptionsChangedListener = listener
         } catch (_: SecurityException) {
-            // Manual diagnostics remain available if the vendor denies listener registration.
         } catch (_: IllegalStateException) {
-            // Ignore vendor callbacks rejected during activity teardown.
         }
     }
 
@@ -161,10 +205,6 @@ class MainActivity : Activity() {
         subscriptionManager = null
     }
 
-    /**
-     * Subscription-list callbacks do not necessarily fire when only the preferred
-     * mobile-data SIM changes. Observe the system's dedicated protected broadcast too.
-     */
     private fun registerDefaultDataSubscriptionReceiver() {
         if (defaultDataReceiverRegistered) return
         val filter = IntentFilter().apply {
@@ -180,9 +220,7 @@ class MainActivity : Activity() {
             }
             defaultDataReceiverRegistered = true
         } catch (_: SecurityException) {
-            // The diagnostic screen still refreshes when manually opened or resumed.
         } catch (_: IllegalStateException) {
-            // Ignore registration rejected during activity teardown.
         }
     }
 
@@ -217,11 +255,7 @@ class MainActivity : Activity() {
             baseTelephonyManager,
             defaultDataSubscriptionId,
             SubscriptionManager.INVALID_SUBSCRIPTION_ID
-        ) { manager, subscriptionId ->
-            manager.createForSubscriptionId(subscriptionId)
-        } ?: run {
-            // Without a valid subscription-specific manager, do not attach the
-            // default-data callback to an arbitrary SIM.
+        ) { manager, subscriptionId -> manager.createForSubscriptionId(subscriptionId) } ?: run {
             callbackSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
             displayNetworkType = null
             overrideNetworkType = null
@@ -231,8 +265,6 @@ class MainActivity : Activity() {
         val listenerGeneration = ++displayCallbackGeneration
         val callback = object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
             override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
-                // Unregistering cannot retract a callback already queued on the executor.
-                // Also reject callbacks belonging to the previous default-data SIM.
                 if (!DisplayInfoCallbackPolicy.shouldApply(
                         isStarted, callbackSubscriptionId, listenerSubscriptionId,
                         displayCallbackGeneration, listenerGeneration
@@ -264,13 +296,10 @@ class MainActivity : Activity() {
     }
 
     private fun stopDisplayInfoListener() {
-        // Invalidate already-queued callbacks before unregistering the old listener.
         displayCallbackGeneration++
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val callback = telephonyCallback as? TelephonyCallback
             if (callback != null) {
-                // The exact manager used during registration is retained with the callback.
-                // If it is absent, there is no safe manager to unregister against.
                 callbackTelephonyManager?.let { registeredManager ->
                     runCatching { registeredManager.unregisterTelephonyCallback(callback) }
                 }
@@ -279,11 +308,9 @@ class MainActivity : Activity() {
         telephonyCallback = null
         callbackTelephonyManager = null
         callbackSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
-        // Never carry the previous SIM's 5G indicator across pause/resume or SIM switches.
         displayNetworkType = null
         overrideNetworkType = null
     }
-
 
     private fun checkForUpdates(button: Button) {
         button.isEnabled = false
@@ -321,8 +348,7 @@ class MainActivity : Activity() {
                     }
                 }.onFailure { error ->
                     Toast.makeText(
-                        this,
-                        "检查更新失败：${error.message ?: "网络或 GitHub 暂时不可用"}",
+                        this, "检查更新失败：${error.message ?: "网络或 GitHub 暂时不可用"}",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -343,18 +369,13 @@ class MainActivity : Activity() {
                 setMimeType("application/vnd.android.package-archive")
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setDestinationInExternalFilesDir(
-                    this@MainActivity,
-                    Environment.DIRECTORY_DOWNLOADS,
+                    this@MainActivity, Environment.DIRECTORY_DOWNLOADS,
                     "China-Caller-ID-${release.versionName}.apk"
                 )
             }
             downloadManager.enqueue(request)
         }.onSuccess {
-            Toast.makeText(
-                this,
-                "已开始下载。下载完成后，点击系统下载通知安装更新。",
-                Toast.LENGTH_LONG
-            ).show()
+            Toast.makeText(this, "已开始下载。下载完成后，点击系统下载通知安装更新。", Toast.LENGTH_LONG).show()
         }.onFailure { error ->
             Toast.makeText(this, "无法开始下载：${error.message}", Toast.LENGTH_LONG).show()
         }
@@ -393,9 +414,9 @@ class MainActivity : Activity() {
         if (!manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
             report.text = "系统未提供来电筛选角色。\n\n" + report.text
         } else if (manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
-            report.text = "来电筛选角色已启用。请注意：系统可能会改变其他来电筛选应用的角色状态。\n\n" + report.text
+            report.text = "来电筛选角色已启用。\n\n" + report.text
         } else {
-            report.text = "即将请求 Android 来电筛选角色。授予后仍会放行所有来电；请先确认不会影响你正在使用的骚扰拦截服务。\n\n" + report.text
+            report.text = "即将请求 Android 来电筛选角色。授予后仍会放行所有来电；此角色仅用于通知辅助，不是悬浮显示的必要条件。\n\n" + report.text
             startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), REQUEST_CALL_SCREENING)
         }
     }
@@ -426,12 +447,8 @@ class MainActivity : Activity() {
         val defaultDataSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
         val tm = baseTelephonyManager?.let { base ->
             SubscriptionTelephonyManagerSelector.select(
-                base,
-                defaultDataSubscriptionId,
-                SubscriptionManager.INVALID_SUBSCRIPTION_ID
-            ) { manager, subscriptionId ->
-                manager.createForSubscriptionId(subscriptionId)
-            }
+                base, defaultDataSubscriptionId, SubscriptionManager.INVALID_SUBSCRIPTION_ID
+            ) { manager, subscriptionId -> manager.createForSubscriptionId(subscriptionId) }
         }
         val permission = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
         val dataType = if (permission) tm?.let { runCatching { it.dataNetworkType }.getOrNull() } else null
@@ -452,29 +469,23 @@ class MainActivity : Activity() {
     }
 
     private fun buildPermissionStatusSummary(): String = buildString {
-        val phoneStateGranted =
-            checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+        val phoneStateGranted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
         appendLine("权限与功能状态")
         appendLine("电话状态诊断权限：${if (phoneStateGranted) "已授权" else "未授权"}")
+        appendLine("悬浮窗权限：${if (Settings.canDrawOverlays(this@MainActivity)) "已授权" else "未授权（无法显示归属地标签）"}")
+        appendLine("电话界面识别服务：${if (isOverlayAccessibilityEnabled()) "已启用" else "未启用（需在无障碍设置中手动开启）"}")
         if (Build.VERSION.SDK_INT >= 33) {
-            val notificationsGranted =
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            appendLine("通知运行时权限：${if (notificationsGranted) "已授权" else "未授权（归属地通知无法显示）"}")
+            val notificationsGranted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            appendLine("通知运行时权限：${if (notificationsGranted) "已授权" else "未授权"}")
         } else {
             appendLine("通知运行时权限：当前 Android 版本不单独提供")
         }
         val notificationManager = getSystemService(NotificationManager::class.java)
-        val appNotificationsEnabled = runCatching {
-            notificationManager?.areNotificationsEnabled()
-        }.getOrNull()
+        val appNotificationsEnabled = runCatching { notificationManager?.areNotificationsEnabled() }.getOrNull()
         val callerChannelImportance = runCatching {
             notificationManager?.getNotificationChannel(CallerRegionNotification.CHANNEL_ID)?.importance
         }.getOrNull()
-        appendLine(
-            "来电归属地通知状态：${
-                CallerNotificationStatus.describe(appNotificationsEnabled, callerChannelImportance)
-            }"
-        )
+        appendLine("来电归属地通知状态：${CallerNotificationStatus.describe(appNotificationsEnabled, callerChannelImportance)}")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val roleManager = getSystemService(RoleManager::class.java)
             val screeningStatus = when {
@@ -483,42 +494,27 @@ class MainActivity : Activity() {
                 roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) -> "已启用"
                 else -> "未启用"
             }
-            appendLine("来电筛选角色：$screeningStatus")
-            if (screeningStatus == "已启用") {
-                append("来电会先放行，再进行后台归属地查询；不会主动拦截来电。")
-            } else {
-                append("启用后才能执行来电归属地查询；授予角色前请确认不会影响其他来电筛选应用。")
-            }
-        } else {
-            append("来电筛选角色：当前 Android 版本不支持")
+            appendLine("来电筛选角色（仅通知辅助）：$screeningStatus")
         }
     }
 
     private fun buildSubscriptionSummary(hasPhoneStatePermission: Boolean): String {
-        // Permission may have been revoked after refreshReport() computed its snapshot.
-        // Re-check immediately before the protected SubscriptionManager access.
         if (!hasPhoneStatePermission ||
             checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED
         ) return "未授权电话状态权限，无法读取 SIM 卡槽信息。"
-        val subscriptionManager = getSystemService(SubscriptionManager::class.java)
+        val manager = getSystemService(SubscriptionManager::class.java)
             ?: return "系统未提供 SIM 订阅管理服务。"
-        val activeSubscriptions = runCatching {
-            subscriptionManager.activeSubscriptionInfoList
-        }.getOrNull() ?: return "当前无法读取有效 SIM 卡信息。"
+        val activeSubscriptions = runCatching { manager.activeSubscriptionInfoList }.getOrNull()
+            ?: return "当前无法读取有效 SIM 卡信息。"
         if (activeSubscriptions.isEmpty()) return "未检测到已启用的 SIM 卡。"
-
         val defaultDataSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
         val baseTelephonyManager = getSystemService(TelephonyManager::class.java)
             ?: return "系统未提供电话网络服务，无法读取各 SIM 卡网络信息。"
         return buildString {
             activeSubscriptions.sortedBy { it.simSlotIndex }.forEach { info ->
                 val perSimManager = SubscriptionTelephonyManagerSelector.select(
-                    baseTelephonyManager,
-                    info.subscriptionId,
-                    SubscriptionManager.INVALID_SUBSCRIPTION_ID
-                ) { manager, subscriptionId ->
-                    manager.createForSubscriptionId(subscriptionId)
-                }
+                    baseTelephonyManager, info.subscriptionId, SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                ) { manager, subscriptionId -> manager.createForSubscriptionId(subscriptionId) }
                 val operator = runCatching { perSimManager?.simOperatorName }.getOrNull()
                     ?.takeIf { it.isNotBlank() } ?: info.carrierName?.toString()?.takeIf { it.isNotBlank() } ?: "未知运营商"
                 val registeredNetwork = runCatching { perSimManager?.networkOperatorName }.getOrNull()
