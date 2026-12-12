@@ -72,3 +72,16 @@
 请提供应用版本、Android/One UI 版本、复现步骤、预期结果、实际结果，以及已去除个人标识的诊断报告。不要发送电话号码、IMEI、IMSI、ICCID、Keystore、密码或包含这些信息的原始日志。
 
 **限制：**普通无 Root 应用无法修改三星 CSC、基带 NV、运营商白名单或受保护的网络模式配置。本清单只验证诊断准确性与引导能力，不承诺通过应用本身恢复 5G 注册。
+
+## GitHub in-app update acceptance
+
+1. Install the signed release APK from the current published release.
+2. Open **检查软件更新** with a working network connection; confirm the app reports the current version when no newer stable Release exists.
+3. Publish a higher version with the tag matching `versionName`; confirm the app displays the version and release notes.
+4. Start the in-app download; confirm the Android Download Manager notification reports progress and completion.
+5. Tap the completed download notification and confirm Android presents the package installer.
+6. Confirm the installer recognizes this as an update to the existing `com.chinacallerid` app, not a separate app; complete the system confirmation and verify app data/settings remain.
+7. Confirm an APK signed with a different certificate is rejected by Android, and confirm no silent installation occurs.
+8. Test a failed/offline GitHub request; the app must remain usable and report the failure without blocking caller-ID functions.
+
+The update download is stored in the app-specific external Downloads directory to avoid requesting broad storage permission. Android still controls package installation and may require the user to allow installs from the component that opens the downloaded APK.
