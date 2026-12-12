@@ -115,7 +115,7 @@ class MainActivity : Activity() {
     ).apply { topMargin = 12 }
 
     private fun requestAppPermissions() {
-        val requested = mutableListOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS)
+        val requested = mutableListOf(Manifest.permission.READ_PHONE_STATE)
         if (Build.VERSION.SDK_INT >= 33) requested += Manifest.permission.POST_NOTIFICATIONS
         val missing = requested.distinct().filter {
             checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
