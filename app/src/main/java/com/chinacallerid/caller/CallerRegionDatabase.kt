@@ -4,20 +4,15 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-data class CallerRegion(
-    val prefix: String,
-    val province: String,
-    val city: String,
-    val carrier: String
-) {
+data class CallerRegion(val prefix: String, val province: String, val city: String, val carrier: String) {
     fun displayName(): String = listOf(province, city, carrier).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
-/**
- * Local prefix database. The bundled CSV intentionally contains only a header until a
- * redistributable, verified mainland-China prefix dataset is selected.
- */
-class CallerRegionDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+/** Local prefix store. Bundled data stays empty until a verified, redistributable dataset is selected. */
+class CallerRegionDatabase(context: Context) :
+    SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
+    private val appContext = context.applicationContext
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE prefixes (
             prefix TEXT PRIMARY KEY NOT NULL,
@@ -29,9 +24,7 @@ class CallerRegionDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) {
-            // Future schema migrations are explicit; never discard user data here.
-        }
+        // Schema migrations must preserve existing prefix data.
     }
 
     fun lookup(rawNumber: String?): CallerRegion? {
@@ -48,7 +41,7 @@ class CallerRegionDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME
 
     private fun importBundledCsv(db: SQLiteDatabase) {
         try {
-            context.assets.open("phone_prefixes.csv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+            appContext.assets.open("phone_prefixes.csv").bufferedReader(Charsets.UTF_8).useLines { lines ->
                 db.beginTransaction()
                 try {
                     lines.drop(1).forEach { line ->
@@ -66,7 +59,7 @@ class CallerRegionDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME
                 }
             }
         } catch (_: Exception) {
-            // Empty database is a safe state; call handling must never fail because data is absent.
+            // An empty database is safe; call handling must never fail because data is absent.
         }
     }
 
