@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 - In-app GitHub updates
+
+- Add an in-app check for the latest stable GitHub Release.
+- Validate release metadata and the expected APK download host/path before offering an update.
+- Download the signed APK through Android Download Manager and let Android handle installation confirmation.
+- Require a monotonically increasing versionCode and the existing organization signing certificate for updates.
+
+
 ## 0.2.0 - Diagnostics lifecycle hardening
 
 - Clear cached 5G display indicators when the Activity stops or rebinds to another SIM.
