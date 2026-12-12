@@ -6,17 +6,22 @@ import org.junit.Test
 
 class DisplayInfoCallbackPolicyTest {
     @Test
-    fun acceptsCallbackForCurrentDefaultDataSubscription() {
-        assertTrue(DisplayInfoCallbackPolicy.shouldApply(true, 7, 7))
+    fun acceptsCallbackForCurrentDefaultDataSubscriptionAndListener() {
+        assertTrue(DisplayInfoCallbackPolicy.shouldApply(true, 7, 7, 4L, 4L))
     }
 
     @Test
     fun rejectsCallbackFromPreviousSimAfterSwitch() {
-        assertFalse(DisplayInfoCallbackPolicy.shouldApply(true, 9, 7))
+        assertFalse(DisplayInfoCallbackPolicy.shouldApply(true, 9, 7, 5L, 4L))
     }
 
     @Test
     fun rejectsCallbackAfterActivityStops() {
-        assertFalse(DisplayInfoCallbackPolicy.shouldApply(false, 7, 7))
+        assertFalse(DisplayInfoCallbackPolicy.shouldApply(false, 7, 7, 4L, 4L))
+    }
+
+    @Test
+    fun rejectsQueuedCallbackFromEarlierListenerForSameSim() {
+        assertFalse(DisplayInfoCallbackPolicy.shouldApply(true, 7, 7, 6L, 4L))
     }
 }
