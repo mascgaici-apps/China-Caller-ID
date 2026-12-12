@@ -168,11 +168,47 @@ class MainActivity : Activity() {
         val network = if (permission) runCatching { tm.networkOperatorName }.getOrNull() else null
         val subscriptionSummary = buildSubscriptionSummary(permission)
         val radioVersion = runCatching { Build.getRadioVersion() }.getOrNull()
-        report.text = NetworkDiagnostics.buildReport(
+        val diagnostics = NetworkDiagnostics.buildReport(
             Build.MODEL, Build.MANUFACTURER, Build.VERSION.RELEASE, Build.DISPLAY,
             dataType, sim, network, permission, displayNetworkType, overrideNetworkType,
             subscriptionSummary, radioVersion
         )
+        report.text = buildString {
+            appendLine(buildPermissionStatusSummary())
+            appendLine()
+            append(diagnostics)
+        }
+    }
+
+    private fun buildPermissionStatusSummary(): String = buildString {
+        val phoneStateGranted =
+            checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+        appendLine("权限与功能状态")
+        appendLine("电话状态诊断权限：${if (phoneStateGranted) "已授权" else "未授权"}")
+        if (Build.VERSION.SDK_INT >= 33) {
+            val notificationsGranted =
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            appendLine("通知权限：${if (notificationsGranted) "已授权" else "未授权（归属地通知无法显示）"}")
+        } else {
+            appendLine("通知权限：由系统版本管理")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = getSystemService(RoleManager::class.java)
+            val screeningStatus = when {
+                roleManager == null -> "系统服务不可用"
+                !roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) -> "系统不支持"
+                roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) -> "已启用"
+                else -> "未启用"
+            }
+            appendLine("来电筛选角色：$screeningStatus")
+            if (screeningStatus == "已启用") {
+                append("来电会先放行，再进行后台归属地查询；不会主动拦截来电。")
+            } else {
+                append("启用后才能执行来电归属地查询；授予角色前请确认不会影响其他来电筛选应用。")
+            }
+        } else {
+            append("来电筛选角色：当前 Android 版本不支持")
+        }
     }
 
     private fun buildSubscriptionSummary(hasPhoneStatePermission: Boolean): String {
