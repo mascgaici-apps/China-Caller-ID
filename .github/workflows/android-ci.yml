@@ -7,6 +7,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
+# Coalesce a burst of related commits: only the newest branch revision needs CI.
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
