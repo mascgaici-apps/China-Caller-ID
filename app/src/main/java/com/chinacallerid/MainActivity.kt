@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.chinacallerid.diagnostics.NetworkDiagnostics
+import com.chinacallerid.diagnostics.DisplayInfoCallbackPolicy
 
 class MainActivity : Activity() {
     private lateinit var report: TextView
@@ -205,11 +206,15 @@ class MainActivity : Activity() {
         } else {
             baseTelephonyManager
         }
+        val listenerSubscriptionId = defaultDataSubscriptionId
         val callback = object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
             override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
-                // A callback can already be queued when onStop() unregisters it.
-                // Ignore that late delivery so a background Activity cannot retain stale state.
-                if (!isStarted) return
+                // Unregistering cannot retract a callback already queued on the executor.
+                // Also reject callbacks belonging to the previous default-data SIM.
+                if (!DisplayInfoCallbackPolicy.shouldApply(
+                        isStarted, callbackSubscriptionId, listenerSubscriptionId
+                    )
+                ) return
                 displayNetworkType = info.networkType
                 overrideNetworkType = info.overrideNetworkType
                 refreshReport()
