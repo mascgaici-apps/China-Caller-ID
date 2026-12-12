@@ -36,20 +36,41 @@ jobs:
           name: debug-validation-only
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Check release signing secret availability
+        id: signing_secrets
+        shell: bash
+        run: |
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -n "${!name}" ]; then
+              echo "$name: available"
+            else
+              echo "$name: missing"
+              missing=1
+            fi
+          done
+          if [ "$missing" -eq 0 ]; then
+            echo "all_present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "all_present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release signing skipped because one or more organization/repository secrets are unavailable to this workflow."
+          fi
       - name: Prepare private release keystore
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+        if: ${{ steps.signing_secrets.outputs.all_present == 'true' }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/china-caller-id-release.jks"
           test -s "$RUNNER_TEMP/china-caller-id-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/china-caller-id-release.jks" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
       - name: Build signed release APK
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+        if: ${{ steps.signing_secrets.outputs.all_present == 'true' }}
         run: gradle assembleRelease
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
       - name: Upload signed release APK
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+        if: ${{ steps.signing_secrets.outputs.all_present == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: signed-release-apk
