@@ -279,7 +279,7 @@ class MainActivity : Activity() {
         }
         val manager = getSystemService(RoleManager::class.java)
         if (manager == null) {
-            report.text = "系统来电筛选角色服务不可用。\\n\\n" + report.text
+            report.text = "系统来电筛选角色服务不可用。\n\n" + report.text
             return
         }
         if (!manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
@@ -314,7 +314,14 @@ class MainActivity : Activity() {
     }
 
     private fun refreshReport() {
-        val tm = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val baseTelephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val defaultDataSubscriptionId = SubscriptionManager.getDefaultDataSubscriptionId()
+        val tm = if (defaultDataSubscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+            runCatching { baseTelephonyManager.createForSubscriptionId(defaultDataSubscriptionId) }
+                .getOrNull() ?: baseTelephonyManager
+        } else {
+            baseTelephonyManager
+        }
         val permission = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
         val dataType = if (permission) runCatching { tm.dataNetworkType }.getOrNull() else null
         val sim = if (permission) runCatching { tm.simOperatorName }.getOrNull() else null
