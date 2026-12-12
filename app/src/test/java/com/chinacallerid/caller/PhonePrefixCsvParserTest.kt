@@ -26,6 +26,12 @@ class PhonePrefixCsvParserTest {
         assertNull(PhonePrefixCsvParser.parse("1380013,\"北京\"x,北京,中国联通,"))
     }
 
+    @Test fun rejectsQuotesInsideUnquotedFieldsAndNonCommaAfterClosingQuote() {
+        assertNull(PhonePrefixCsvParser.parse("1380013,北\"京,北京,中国联通,"))
+        assertNull(PhonePrefixCsvParser.parse("1380013,\"北京\" ,北京,中国联通,"))
+        assertNull(PhonePrefixCsvParser.parse("1380013,北京,北京,中国联通,\"品牌\"尾"))
+    }
+
     @Test fun validatesPrefixAndRequiredFieldsButAllowsEmptyVirtualOperator() {
         assertTrue(PhonePrefixCsvParser.isValidRecord(listOf("1380013", "北京", "北京", "中国联通", "")))
         assertFalse(PhonePrefixCsvParser.isValidRecord(listOf("13800A3", "北京", "北京", "中国联通", "")))
