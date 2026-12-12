@@ -9,7 +9,10 @@ import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import android.util.Log
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** Passes every call through immediately; region lookup runs asynchronously and never blocks ringing. */
 class CallerScreeningService : CallScreeningService() {
@@ -31,10 +34,16 @@ class CallerScreeningService : CallScreeningService() {
 
         if (details.callDirection == Call.Details.DIRECTION_INCOMING) {
             val number = details.handle?.schemeSpecificPart ?: return
-            lookupExecutor.execute {
-                runCatching { CallerRegionDatabase.getInstance(applicationContext).lookup(number) }
-                    .onSuccess { region -> if (region != null) showRegionNotification(region) }
-                    .onFailure { Log.w(TAG, "Caller region lookup failed", it) }
+            try {
+                lookupExecutor.execute {
+                    runCatching { CallerRegionDatabase.getInstance(applicationContext).lookup(number) }
+                        .onSuccess { region -> if (region != null) showRegionNotification(region) }
+                        .onFailure { Log.w(TAG, "Caller region lookup failed", it) }
+                }
+            } catch (rejected: RejectedExecutionException) {
+                // The call has already been passed through. Drop only the optional lookup;
+                // never run database work on the telecom callback thread.
+                Log.w(TAG, "Caller lookup queue is full; skipping this optional lookup")
             }
         }
     }
@@ -61,15 +70,22 @@ class CallerScreeningService : CallScreeningService() {
             .setCategory(Notification.CATEGORY_CALL)
             .setAutoCancel(true)
             .build()
-        runCatching { manager.notify((System.nanoTime() and 0x7fffffff).toInt(), notification) }
+        runCatching { manager.notify(NOTIFICATION_ID, notification) }
             .onFailure { Log.w(TAG, "Could not show caller region notification", it) }
     }
 
     companion object {
         private const val TAG = "ChinaCallerID"
         private const val CHANNEL_ID = "caller_region"
-        private val lookupExecutor = Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "caller-region-lookup").apply { isDaemon = true }
-        }
+        private const val NOTIFICATION_ID = 1001
+
+        // A bounded queue prevents an unusual burst of calls from growing memory forever.
+        // AbortPolicy is intentional: rejection is handled above without blocking telecom.
+        private val lookupExecutor = ThreadPoolExecutor(
+            1, 1, 0L, TimeUnit.MILLISECONDS,
+            ArrayBlockingQueue(32),
+            { runnable -> Thread(runnable, "caller-region-lookup").apply { isDaemon = true } },
+            ThreadPoolExecutor.AbortPolicy()
+        )
     }
 }
