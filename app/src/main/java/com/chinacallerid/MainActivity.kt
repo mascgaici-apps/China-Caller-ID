@@ -2,15 +2,19 @@ package com.chinacallerid
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.app.DownloadManager
 import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
@@ -21,6 +25,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.chinacallerid.caller.CallerNotificationStatus
 import com.chinacallerid.caller.CallerRegionNotification
 import com.chinacallerid.diagnostics.NetworkDiagnostics
@@ -78,6 +83,10 @@ class MainActivity : Activity() {
                 }
                 startActivity(Intent.createChooser(send, "分享诊断报告"))
             }
+        }, matchWidth())
+        content.addView(Button(this).apply {
+            text = "检查软件更新"
+            setOnClickListener { checkForUpdates(this@MainActivity) }
         }, matchWidth())
         report = TextView(this).apply { textSize = 14f; setTextIsSelectable(true) }
         content.addView(report, matchWidth())
@@ -273,6 +282,81 @@ class MainActivity : Activity() {
         // Never carry the previous SIM's 5G indicator across pause/resume or SIM switches.
         displayNetworkType = null
         overrideNetworkType = null
+    }
+
+
+    private fun checkForUpdates(button: Button) {
+        button.isEnabled = false
+        button.text = "正在检查 GitHub 版本…"
+        Thread({
+            val result = runCatching { AppUpdateChecker.fetchLatestRelease() }
+            runOnUiThread {
+                button.isEnabled = true
+                button.text = "检查软件更新"
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.onSuccess { release ->
+                    val currentVersion = runCatching {
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0)).versionName
+                        } else {
+                            @Suppress("DEPRECATION")
+                            packageManager.getPackageInfo(packageName, 0).versionName
+                        }
+                    }.getOrNull().orEmpty()
+                    if (currentVersion.isBlank()) {
+                        Toast.makeText(this, "无法读取当前软件版本。", Toast.LENGTH_LONG).show()
+                    } else if (!AppUpdateChecker.isNewerVersion(release.versionName, currentVersion)) {
+                        Toast.makeText(this, "当前已是最新版本（$currentVersion）。", Toast.LENGTH_LONG).show()
+                    } else {
+                        val notes = release.notes.ifBlank { "本次更新未提供版本说明。" }
+                        AlertDialog.Builder(this)
+                            .setTitle("发现新版本 ${release.versionName}")
+                            .setMessage("${release.title}\n\n$notes")
+                            .setNegativeButton("稍后") { dialog, _ -> dialog.dismiss() }
+                            .setNeutralButton("版本页面") { _, _ ->
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.releaseUrl)))
+                            }
+                            .setPositiveButton("下载更新") { _, _ -> downloadUpdate(release) }
+                            .show()
+                    }
+                }.onFailure { error ->
+                    Toast.makeText(
+                        this,
+                        "检查更新失败：${error.message ?: "网络或 GitHub 暂时不可用"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }, "github-update-check").apply { isDaemon = true }.start()
+    }
+
+    private fun downloadUpdate(release: GithubAppRelease) {
+        val downloadManager = getSystemService(DownloadManager::class.java)
+        if (downloadManager == null) {
+            Toast.makeText(this, "系统下载服务不可用。", Toast.LENGTH_LONG).show()
+            return
+        }
+        runCatching {
+            val request = DownloadManager.Request(Uri.parse(release.apkUrl)).apply {
+                setTitle("China Caller ID ${release.versionName}")
+                setDescription("正在下载正式签名更新包")
+                setMimeType("application/vnd.android.package-archive")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "China-Caller-ID-${release.versionName}.apk"
+                )
+            }
+            downloadManager.enqueue(request)
+        }.onSuccess {
+            Toast.makeText(
+                this,
+                "已开始下载。下载完成后，点击系统下载通知安装更新。",
+                Toast.LENGTH_LONG
+            ).show()
+        }.onFailure { error ->
+            Toast.makeText(this, "无法开始下载：${error.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
