@@ -18,10 +18,7 @@ data class CallerRegion(
     }
 }
 
-/**
- * Process-wide database instance. The application warms it on a background thread so the
- * first incoming call normally does not pay the one-time asset import cost.
- */
+/** Process-wide database; the application warms it away from the UI thread. */
 class CallerRegionDatabase private constructor(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
 
@@ -38,21 +35,20 @@ class CallerRegionDatabase private constructor(context: Context) :
         }
         if (oldVersion < 3) {
             createMetadataTable(db)
-            // Preserve a usable legacy database. Only rebuild from the bundled asset if it is empty.
             if (rowCount(db) == 0L) {
                 importBundledCsv(db)
             } else {
                 putMetadata(db, "dataset_state", "legacy-preserved")
+                putMetadata(db, "dataset_rows", rowCount(db).toString())
             }
         }
     }
 
     fun lookup(rawNumber: String?): CallerRegion? {
         val national = PhoneNumberNormalizer.toNationalNumber(rawNumber) ?: return null
-        val prefix = national.take(7)
         readableDatabase.rawQuery(
             "SELECT prefix, province, city, carrier, virtual_operator FROM prefixes WHERE prefix = ? LIMIT 1",
-            arrayOf(prefix)
+            arrayOf(national.take(7))
         ).use { cursor ->
             if (!cursor.moveToFirst()) return null
             return CallerRegion(
@@ -80,22 +76,30 @@ class CallerRegionDatabase private constructor(context: Context) :
         )""".trimIndent())
     }
 
-    /**
-     * Called only from SQLiteOpenHelper's onCreate/onUpgrade transaction. A failed import throws,
-     * allowing SQLiteOpenHelper to roll back rather than silently keeping a partial database.
-     */
+    /** Runs inside SQLiteOpenHelper's create/upgrade transaction; any malformed row aborts it. */
     private fun importBundledCsv(db: SQLiteDatabase) {
         val insert: SQLiteStatement = db.compileStatement(
-            """INSERT OR REPLACE INTO prefixes
+            """INSERT OR IGNORE INTO prefixes
                (prefix,province,city,carrier,virtual_operator) VALUES(?,?,?,?,?)"""
         )
         var imported = 0
         appContext.assets.open(ASSET_NAME).bufferedReader(Charsets.UTF_8).useLines { lines ->
-            lines.drop(1).forEach { line ->
-                if (line.isBlank()) return@forEach
-                val fields = line.split(',', limit = 5)
-                if (fields.size != 5 || fields[0].length != 7 || !fields[0].all(Char::isDigit)) {
-                    return@forEach
+            val iterator = lines.iterator()
+            check(iterator.hasNext() && iterator.next() == CSV_HEADER) {
+                "Caller-region asset has an invalid or missing header"
+            }
+            var lineNumber = 1
+            while (iterator.hasNext()) {
+                val line = iterator.next()
+                lineNumber++
+                if (line.isBlank()) continue
+                val fields = PhonePrefixCsvParser.parse(line)
+                    ?: error("Malformed caller-region CSV at line $lineNumber")
+                check(fields[0].length == 7 && fields[0].all(Char::isDigit)) {
+                    "Invalid phone prefix at line $lineNumber"
+                }
+                check(fields.drop(1).all { it.isNotBlank() }) {
+                    "Missing caller-region field at line $lineNumber"
                 }
                 insert.clearBindings()
                 fields.forEachIndexed { index, value -> insert.bindString(index + 1, value) }
@@ -103,11 +107,14 @@ class CallerRegionDatabase private constructor(context: Context) :
             }
         }
         check(imported >= MIN_EXPECTED_ROWS) {
-            "Caller-region asset import incomplete: only $imported valid rows"
+            "Caller-region asset import incomplete: only $imported unique rows"
+        }
+        check(rowCount(db) == imported.toLong()) {
+            "Caller-region database row count does not match imported rows"
         }
         putMetadata(db, "dataset_state", "bundled")
         putMetadata(db, "dataset_rows", imported.toString())
-        putMetadata(db, "dataset_format", "1")
+        putMetadata(db, "dataset_format", "2")
     }
 
     private fun putMetadata(db: SQLiteDatabase, key: String, value: String) {
@@ -127,6 +134,7 @@ class CallerRegionDatabase private constructor(context: Context) :
         private const val DB_VERSION = 3
         private const val ASSET_NAME = "phone_prefixes.csv"
         private const val MIN_EXPECTED_ROWS = 100_000
+        private const val CSV_HEADER = "prefix,province,city,carrier,virtual_operator"
 
         @Volatile private var instance: CallerRegionDatabase? = null
 
