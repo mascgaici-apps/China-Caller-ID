@@ -2,6 +2,7 @@ package com.chinacallerid.caller
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -34,6 +35,16 @@ class CallerRegionOverlayService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+        scheduleScan()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Fold/unfold and rotation can change the active display bounds. Rebuild
+        // every label from fresh accessibility coordinates instead of retaining
+        // positions measured for the previous screen configuration.
+        clearOverlays()
+        scheduleScan()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
