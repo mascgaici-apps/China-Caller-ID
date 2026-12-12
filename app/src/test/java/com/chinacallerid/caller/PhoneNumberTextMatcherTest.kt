@@ -33,6 +33,18 @@ class PhoneNumberTextMatcherTest {
     }
 
     @Test
+    fun acceptsCommonUnicodePhoneSeparatorsButNotFullWidthDigits() {
+        assertEquals(
+            listOf("13800138000"),
+            PhoneNumberTextMatcher.extractMainlandMobileNumbers("号码：138\u30000013\uFF0D8000")
+        )
+        assertEquals(
+            emptyList<String>(),
+            PhoneNumberTextMatcher.extractMainlandMobileNumbers("号码：１３８００１３８０００")
+        )
+    }
+
+    @Test
     fun doesNotExtractMainlandLookingTailFromForeignInternationalNumber() {
         assertEquals(
             emptyList<String>(),
