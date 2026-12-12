@@ -15,6 +15,7 @@ import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
 import android.telephony.SubscriptionManager
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -42,7 +43,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
+            setPadding(dp(20), dp(20), dp(20), dp(20))
         }
         content.addView(TextView(this).apply { text = "China Caller ID"; textSize = 26f })
         content.addView(TextView(this).apply {
@@ -75,7 +76,25 @@ class MainActivity : Activity() {
         }, matchWidth())
         report = TextView(this).apply { textSize = 14f; setTextIsSelectable(true) }
         content.addView(report, matchWidth())
-        setContentView(ScrollView(this).apply { addView(content) })
+        val root = ScrollView(this).apply {
+            addView(content)
+            if (Build.VERSION.SDK_INT >= 35) {
+                // Android 15+ enforces edge-to-edge for apps targeting API 35.
+                // Keep the scrollable content clear of system bars and display cutouts.
+                setOnApplyWindowInsetsListener { view, insets ->
+                    val safeInsets = insets.getInsets(
+                        WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                    )
+                    view.setPadding(
+                        safeInsets.left, safeInsets.top,
+                        safeInsets.right, safeInsets.bottom
+                    )
+                    insets
+                }
+                window.decorView.post { window.decorView.requestApplyInsets() }
+            }
+        }
+        setContentView(root)
         refreshReport()
     }
 
