@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private var isStarted = false
     private var callbackTelephonyManager: TelephonyManager? = null
     private var callbackSubscriptionId: Int = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+    private var displayCallbackGeneration: Long = 0L
     private var subscriptionManager: SubscriptionManager? = null
     private var subscriptionsChangedListener: SubscriptionManager.OnSubscriptionsChangedListener? = null
     private var defaultDataReceiverRegistered = false
@@ -207,12 +208,14 @@ class MainActivity : Activity() {
             baseTelephonyManager
         }
         val listenerSubscriptionId = defaultDataSubscriptionId
+        val listenerGeneration = ++displayCallbackGeneration
         val callback = object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
             override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
                 // Unregistering cannot retract a callback already queued on the executor.
                 // Also reject callbacks belonging to the previous default-data SIM.
                 if (!DisplayInfoCallbackPolicy.shouldApply(
-                        isStarted, callbackSubscriptionId, listenerSubscriptionId
+                        isStarted, callbackSubscriptionId, listenerSubscriptionId,
+                        displayCallbackGeneration, listenerGeneration
                     )
                 ) return
                 displayNetworkType = info.networkType
@@ -241,6 +244,8 @@ class MainActivity : Activity() {
     }
 
     private fun stopDisplayInfoListener() {
+        // Invalidate already-queued callbacks before unregistering the old listener.
+        displayCallbackGeneration++
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val callback = telephonyCallback as? TelephonyCallback
             if (callback != null) {
