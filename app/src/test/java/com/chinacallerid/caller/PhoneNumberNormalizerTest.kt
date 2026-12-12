@@ -11,8 +11,13 @@ class PhoneNumberNormalizerTest {
     @Test fun stripsInternationalAccessPrefix() {
         assertEquals("13800138000", PhoneNumberNormalizer.toNationalNumber("008613800138000"))
     }
-    @Test fun rejectsEmptyAndTooShortValues() {
+    @Test fun acceptsOnlyMainlandMobileLength() {
+        assertNull(PhoneNumberNormalizer.toNationalNumber("01012345678"))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("1380013"))
+    }
+    @Test fun rejectsEmptyAndMalformedValues() {
         assertNull(PhoneNumberNormalizer.toNationalNumber(null))
+        assertNull(PhoneNumberNormalizer.toNationalNumber("abc"))
         assertNull(PhoneNumberNormalizer.toNationalNumber("123"))
     }
 }
