@@ -152,10 +152,11 @@ class CallerRegionOverlayService : AccessibilityService() {
             val bounds = Rect()
             node.getBoundsInScreen(bounds)
             if (!bounds.isEmpty && bounds.width() > 0 && bounds.height() > 0) {
-                PhoneNumberTextMatcher.extractMainlandMobileNumbers(text).forEach { number ->
-                    if (output.size < MAX_LABELS) {
-                        addCandidate(number, bounds, output)
-                    }
+                // The node's bounds must identify one unambiguous number.
+                // Multi-number message/container nodes are skipped; their individual
+                // child number nodes can still be discovered and labelled precisely.
+                PhoneNumberTextMatcher.extractSingleMainlandMobileNumber(text)?.let { number ->
+                    if (output.size < MAX_LABELS) addCandidate(number, bounds, output)
                 }
             }
         }
