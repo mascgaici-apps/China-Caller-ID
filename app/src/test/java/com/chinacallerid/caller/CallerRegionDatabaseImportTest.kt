@@ -70,6 +70,26 @@ class CallerRegionDatabaseImportTest {
         }
     }
 
+    @Test
+    fun duplicatePrefixAbortsImportInsteadOfSilentlyDroppingARecord() {
+        val databaseName = "caller_regions_duplicate_prefix.db"
+        context.deleteDatabase(databaseName)
+        val duplicateCsv = """
+            prefix,province,city,carrier,virtual_operator
+            1380013,广东省,深圳市,中国联通,
+            1380013,北京市,北京市,中国移动,
+        """.trimIndent()
+
+        val helper = helper(databaseName, duplicateCsv)
+        try {
+            val result = runCatching { helper.writableDatabase }
+            assertTrue("Duplicate prefixes must abort the import transaction", result.isFailure)
+        } finally {
+            helper.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
     private fun helper(databaseName: String, csv: String) =
         CallerRegionDatabase(
             context,
