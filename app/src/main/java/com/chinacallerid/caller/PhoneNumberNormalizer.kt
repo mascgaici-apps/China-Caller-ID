@@ -5,8 +5,11 @@ object PhoneNumberNormalizer {
     fun toNationalNumber(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
         val value = raw.trim()
+        val firstDigit = value.indexOfFirst { it in '0'..'9' }
+        val plusIndex = value.indexOf('+')
         if (value.isEmpty() || value.count { it == '+' } > 1 ||
-            ('+' in value && !value.startsWith('+')) ||
+            (plusIndex >= 0 && (firstDigit < 0 || plusIndex > firstDigit)) ||
+            value.count { it == '(' } != value.count { it == ')' } ||
             value.any { !it.isAsciiDigit() && it !in "+-(). " }
         ) return null
 
