@@ -42,5 +42,23 @@ class CallerRegionDatabaseMigrationTest {
         assertEquals("深圳市", result?.city)
         assertEquals("中国联通", result?.carrier)
         assertEquals("", result?.virtualOperator)
+
+        context.openOrCreateDatabase("caller_regions.db", Context.MODE_PRIVATE, null).use { db ->
+            assertEquals(3, db.version)
+            db.rawQuery(
+                "SELECT value FROM database_metadata WHERE key = ?",
+                arrayOf("dataset_state")
+            ).use { cursor ->
+                assertEquals(true, cursor.moveToFirst())
+                assertEquals("legacy-preserved", cursor.getString(0))
+            }
+            db.rawQuery(
+                "SELECT value FROM database_metadata WHERE key = ?",
+                arrayOf("dataset_rows")
+            ).use { cursor ->
+                assertEquals(true, cursor.moveToFirst())
+                assertEquals("1", cursor.getString(0))
+            }
+        }
     }
 }
