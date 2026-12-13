@@ -15,6 +15,14 @@ The service requests no gesture capability and never clicks, dials, answers, rej
 
 The accessibility service is deliberately restricted in code to known dialer/in-call package names. Package names and node trees can differ across Samsung firmware versions; unsupported or inaccessible windows must fail closed without displaying guessed labels.
 
+## Display controls and system integration
+
+- The app exposes one master preference, **号码归属地悬浮显示**, shared by the app screen and an Android Quick Settings tile. Turning it off clears existing labels immediately; turning it back on schedules a fresh scan.
+- To add the tile, open Android Quick Settings, enter Edit, and add **归属地显示**. The tile is a system-owned control surface and does not require opening the app.
+- A normal third-party APK cannot insert a setting into Samsung Phone's private in-app call-settings screen or change Samsung's signed system UI. The Quick Settings tile is the supported system-level shortcut available without OEM/system signing privileges. The accessibility and overlay permissions remain user-controlled Android permissions.
+- Fixed-line labels display only the resolved city/region; the area code is used for lookup and is not repeated in the visible label.
+- The badge uses a compact dark neutral chip, high-contrast text, subtle outline and low elevation. It remains non-touchable and placement still avoids visible number anchors and interactive controls.
+
 ## Current implementation limits
 
 - A number is labeled only when a supported app exposes it as text or content description and it can be normalized as a mainland-China mobile or fixed-line number. Mobile allocation regions can resolve from digit seven; fixed-line labels use the longest matching domestic area code and require enough subscriber digits to avoid labeling an area-code-only fragment. The current allowlist includes Samsung/Android dialers, in-call UI, contacts, and selected messaging apps; it does not scan arbitrary apps globally. In message or container nodes containing multiple numbers, the service skips the node rather than guessing which number its bounds represent.
