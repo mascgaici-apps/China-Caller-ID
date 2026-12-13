@@ -1,3 +1,10 @@
+## 0.3.8
+
+- Enumerate accessibility windows across all logical displays on Android 13+ using getWindowsOnAllDisplays(), instead of relying on getWindows() which is scoped to the service display; this targets Samsung foldable cover-display call windows.
+- Reduce accessibility event batching timeout from 120 ms to 32 ms so fast call-log scrolling and moving number anchors can be tracked with less event-delivery latency.
+- Keep per-display overlay contexts and safe placement; no arbitrary-app traversal or phone-number persistence is introduced.
+- Real-device validation is still required on Samsung SM-F731N (Korean firmware, One UI 8.5, Android 16), for both locked and unlocked cover-display incoming-call surfaces.
+
 ## 0.3.7
 
 - Make caller-region scanning and overlay rendering display-aware: retain each accessibility window's display ID and use a matching display/window context, WindowManager, bounds, and density.
