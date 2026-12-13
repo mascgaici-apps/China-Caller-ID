@@ -251,7 +251,39 @@ class CallerRegionOverlayService : AccessibilityService() {
             }
         }
         results.forEach { result ->
-            val view = overlays[result.key] as? TextView ?: createLabel().also { label ->
+            val existingView = overlays[result.key] as? TextView
+            val view = existingView ?: createLabel()
+            view.text = result.label
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            val position = CallerRegionOverlayPlacement.calculate(
+                numberLeft = result.bounds.left,
+                numberTop = result.bounds.top,
+                numberRight = result.bounds.right,
+                numberBottom = result.bounds.bottom,
+                screenWidth = resources.displayMetrics.widthPixels,
+                screenHeight = resources.displayMetrics.heightPixels,
+                labelWidth = view.measuredWidth,
+                labelHeight = view.measuredHeight,
+                horizontalGap = dp(6),
+                verticalGap = dp(2)
+            )
+            if (position == null) {
+                // Never force a badge onto the number or a call control when
+                // the current viewport has no safe, non-overlapping placement.
+                overlays.remove(result.key)?.let { unsafeView ->
+                    runCatching { manager.removeView(unsafeView) }
+                }
+                return@forEach
+            }
+
+            val safeX = position.x.coerceAtLeast(0)
+            val targetY = position.y
+            if (existingView == null) {
+                // Attach the label at its final coordinates so it never flashes
+                // at the top-left corner before the first layout update.
                 val params = WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.WRAP_CONTENT,
@@ -263,49 +295,19 @@ class CallerRegionOverlayService : AccessibilityService() {
                 ).apply {
                     gravity = Gravity.TOP or Gravity.START
                     windowAnimations = 0
+                    x = safeX
+                    y = targetY
                 }
-                runCatching { manager.addView(label, params) }
-                    .onSuccess { overlays[result.key] = label }
-            }
-            if (overlays[result.key] === view) {
-                view.text = result.label
-                view.measure(
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-                )
-                val position = CallerRegionOverlayPlacement.calculate(
-                    numberLeft = result.bounds.left,
-                    numberTop = result.bounds.top,
-                    numberRight = result.bounds.right,
-                    numberBottom = result.bounds.bottom,
-                    screenWidth = resources.displayMetrics.widthPixels,
-                    screenHeight = resources.displayMetrics.heightPixels,
-                    labelWidth = view.measuredWidth,
-                    labelHeight = view.measuredHeight,
-                    horizontalGap = dp(6),
-                    verticalGap = dp(2)
-                )
-                if (position == null) {
-                    // Never force a badge onto the number or a call control when
-                    // the current viewport has no safe, non-overlapping placement.
-                    overlays.remove(result.key)?.let { unsafeView ->
-                        runCatching { manager.removeView(unsafeView) }
-                    }
-                    return@forEach
-                }
-                val targetX = position.x
-                val targetY = position.y
+                runCatching { manager.addView(view, params) }
+                    .onSuccess { overlays[result.key] = view }
+            } else {
                 val params = view.layoutParams as? WindowManager.LayoutParams
-                if (params != null) {
-                    val safeX = targetX.coerceAtLeast(0)
-                    // Updating an unchanged overlay window is unnecessary and can
-                    // generate more TYPE_WINDOWS_CHANGED accessibility events on
-                    // some Android builds. Avoid feeding our own scan loop.
-                    if (params.x != safeX || params.y != targetY) {
-                        params.x = safeX
-                        params.y = targetY
-                        runCatching { manager.updateViewLayout(view, params) }
-                    }
+                if (params != null && (params.x != safeX || params.y != targetY)) {
+                    // Avoid redundant window updates that can feed accessibility
+                    // TYPE_WINDOWS_CHANGED events back into the scan scheduler.
+                    params.x = safeX
+                    params.y = targetY
+                    runCatching { manager.updateViewLayout(view, params) }
                 }
             }
         }
