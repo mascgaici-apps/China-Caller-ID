@@ -102,6 +102,28 @@ class MainActivity : Activity() {
             setOnClickListener { refreshReport() }
         }, matchWidth())
         content.addView(Button(this).apply {
+            text = "查看归属地识别诊断"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("归属地显示链路诊断")
+                    .setMessage(com.chinacallerid.caller.CallerRegionOverlayDiagnostics.report(this@MainActivity))
+                    .setPositiveButton("知道了", null)
+                    .setNeutralButton("分享诊断") { _, _ ->
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "China Caller ID 识别链路诊断")
+                            putExtra(Intent.EXTRA_TEXT, com.chinacallerid.caller.CallerRegionOverlayDiagnostics.report(this@MainActivity))
+                        }
+                        startActivity(Intent.createChooser(send, "分享识别诊断"))
+                    }
+                    .setNegativeButton("重置计数") { _, _ ->
+                        com.chinacallerid.caller.CallerRegionOverlayDiagnostics.reset(this@MainActivity)
+                        Toast.makeText(this@MainActivity, "识别诊断计数已重置。", Toast.LENGTH_SHORT).show()
+                    }
+                    .show()
+            }
+        }, matchWidth())
+        content.addView(Button(this).apply {
             text = "启用来电筛选角色（通知辅助）"
             setOnClickListener { requestScreeningRole() }
         }, matchWidth())
@@ -111,7 +133,11 @@ class MainActivity : Activity() {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_SUBJECT, "China Caller ID 网络诊断")
-                    putExtra(Intent.EXTRA_TEXT, report.text.toString())
+                    putExtra(
+                        Intent.EXTRA_TEXT,
+                        report.text.toString() + "\n\n" +
+                            com.chinacallerid.caller.CallerRegionOverlayDiagnostics.report(this@MainActivity)
+                    )
                 }
                 startActivity(Intent.createChooser(send, "分享诊断报告"))
             }
