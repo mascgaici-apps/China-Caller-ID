@@ -473,7 +473,10 @@ class MainActivity : Activity() {
         appendLine("权限与功能状态")
         appendLine("电话状态诊断权限：${if (phoneStateGranted) "已授权" else "未授权"}")
         appendLine("悬浮窗权限：${if (Settings.canDrawOverlays(this@MainActivity)) "已授权" else "未授权（无法显示归属地标签）"}")
-        appendLine("号码界面识别服务：${if (isOverlayAccessibilityEnabled()) "已启用" else "未启用（需在无障碍设置中手动开启）"}")
+        val overlayEnabled = isOverlayAccessibilityEnabled()
+        appendLine("号码界面识别服务：${if (overlayEnabled) "已启用" else "未启用（需在无障碍设置中手动开启）"}")
+        appendLine("后台运行：${if (overlayEnabled) "由 Android 无障碍服务托管；划掉应用任务不会主动停止" else "需先启用号码界面识别服务"}")
+        appendLine("注意：强行停止应用或关闭无障碍服务会停止识别；系统省电策略仍可能影响服务恢复。")
         if (Build.VERSION.SDK_INT >= 33) {
             val notificationsGranted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             appendLine("通知运行时权限：${if (notificationsGranted) "已授权" else "未授权"}")
