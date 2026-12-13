@@ -30,8 +30,18 @@ internal object CallerRegionNotification {
             .setContentTitle("来电归属地")
             .setContentText(region.displayName())
             .setCategory(Notification.CATEGORY_CALL)
-            // Caller-region information is private; redact it on a locked screen.
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            // The notification contains only the resolved region, never the caller's
+            // phone number. Make that limited information available on the lock screen
+            // so incoming calls can still show a useful region when overlays are hidden.
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setPublicVersion(
+                Notification.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.sym_call_incoming)
+                    .setContentTitle("来电归属地")
+                    .setContentText(region.displayName())
+                    .setCategory(Notification.CATEGORY_CALL)
+                    .build()
+            )
             .setAutoCancel(true)
             .build()
 }
