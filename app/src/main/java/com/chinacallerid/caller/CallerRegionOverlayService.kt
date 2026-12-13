@@ -175,7 +175,14 @@ class CallerRegionOverlayService : AccessibilityService() {
                 append(it)
             }
         }
-        if (text.isNotBlank()) {
+        // Prefer actual text-bearing widgets or leaf accessibility nodes. A
+        // clickable row/container can expose its descendant number as aggregate
+        // text while its bounds span the whole row; anchoring to that container
+        // would place the badge far away from the number itself.
+        if (text.isNotBlank() && CallerRegionOverlayAnchorPolicy.isTextAnchor(
+                node.className?.toString(), node.childCount
+            )
+        ) {
             val bounds = Rect()
             node.getBoundsInScreen(bounds)
             if (!bounds.isEmpty && bounds.width() > 0 && bounds.height() > 0 &&
