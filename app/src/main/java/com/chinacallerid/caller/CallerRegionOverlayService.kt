@@ -34,11 +34,31 @@ class CallerRegionOverlayService : AccessibilityService() {
     private var lookupFuture: Future<*>? = null
     private var pendingEventAnchor: VisibleNumber? = null
     private var pendingEventPackage: String? = null
+    private var displaySettingReceiverRegistered = false
+    private val displaySettingReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: android.content.Intent?) {
+            if (OverlayDisplaySettings.isEnabled(this@CallerRegionOverlayService)) {
+                scheduleScan()
+            } else {
+                clearOverlays()
+            }
+        }
+    }
     @Volatile private var destroyed = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+        if (!displaySettingReceiverRegistered) {
+            val filter = android.content.IntentFilter(OverlayDisplaySettings.ACTION_CHANGED)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(displaySettingReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(displaySettingReceiver, filter)
+            }
+            displaySettingReceiverRegistered = true
+        }
         scheduleScan()
     }
 
@@ -83,6 +103,10 @@ class CallerRegionOverlayService : AccessibilityService() {
 
     override fun onDestroy() {
         destroyed = true
+        if (displaySettingReceiverRegistered) {
+            runCatching { unregisterReceiver(displaySettingReceiver) }
+            displaySettingReceiverRegistered = false
+        }
         mainHandler.removeCallbacksAndMessages(null)
         clearOverlays()
         lookupExecutor.shutdownNow()
@@ -91,6 +115,10 @@ class CallerRegionOverlayService : AccessibilityService() {
 
     private fun scheduleScan() {
         if (destroyed) return
+        if (!OverlayDisplaySettings.isEnabled(this)) {
+            clearOverlays()
+            return
+        }
         // Coalesce bursts of dial-pad edits into one fresh scan. Replacing the
         // pending callback (rather than dropping events while a scan is queued)
         // ensures the final typed/deleted digits are not lost between key taps.
@@ -104,7 +132,7 @@ class CallerRegionOverlayService : AccessibilityService() {
     }
 
     private fun scanActiveWindow() {
-        if (!Settings.canDrawOverlays(this)) {
+        if (!OverlayDisplaySettings.isEnabled(this) || !Settings.canDrawOverlays(this)) {
             clearOverlays()
             return
         }
