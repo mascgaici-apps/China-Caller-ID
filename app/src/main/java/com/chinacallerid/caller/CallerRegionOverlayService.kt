@@ -254,7 +254,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         // prevents a badge for one call-log row from covering the number in a
         // neighboring row. Also reserve badges already placed in this pass.
         val numberObstacles = results.map { result ->
-            CallerRegionOverlayObstacle(
+            result.key to CallerRegionOverlayObstacle(
                 result.bounds.left, result.bounds.top,
                 result.bounds.right, result.bounds.bottom
             )
@@ -269,12 +269,9 @@ class CallerRegionOverlayService : AccessibilityService() {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             )
-            val obstacles = numberObstacles.filterNot { obstacle ->
-                obstacle.left == result.bounds.left &&
-                    obstacle.top == result.bounds.top &&
-                    obstacle.right == result.bounds.right &&
-                    obstacle.bottom == result.bounds.bottom
-            } + placedLabelObstacles
+            val obstacles = numberObstacles
+                .filterNot { (key, _) -> key == result.key }
+                .map { (_, obstacle) -> obstacle } + placedLabelObstacles
             val position = CallerRegionOverlayPlacement.calculate(
                 numberLeft = result.bounds.left,
                 numberTop = result.bounds.top,
