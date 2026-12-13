@@ -11,7 +11,7 @@ object PhoneNumberTextMatcher {
     fun extractMainlandMobileNumbers(text: String?): List<String> {
         if (text.isNullOrBlank()) return emptyList()
         return tokenPattern.findAll(text)
-            .mapNotNull { PhoneNumberNormalizer.toMobileLookupPrefix(it.value) }
+            .mapNotNull { PhoneNumberNormalizer.toMobileLookupNumber(it.value) }
             .distinct()
             .toList()
     }
@@ -21,7 +21,7 @@ object PhoneNumberTextMatcher {
         if (text.isNullOrBlank()) return null
         return tokenPattern.findAll(text)
             .mapNotNull { match ->
-                PhoneNumberNormalizer.toMobileLookupPrefix(match.value)
+                PhoneNumberNormalizer.toMobileLookupNumber(match.value)
                     ?: PhoneNumberNormalizer.toLandlineLookupNumber(match.value)
             }
             .distinct()
