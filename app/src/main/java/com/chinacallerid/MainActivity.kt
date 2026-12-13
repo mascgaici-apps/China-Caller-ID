@@ -24,6 +24,8 @@ import android.telephony.TelephonyManager
 import android.telephony.SubscriptionManager
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -57,122 +59,205 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(18, 32, 58)
+        window.navigationBarColor = Color.rgb(244, 247, 251)
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(20))
+            setPadding(dp(18), dp(18), dp(18), dp(28))
+            setBackgroundColor(Color.rgb(244, 247, 251))
         }
-        content.addView(TextView(this).apply { text = "China Caller ID"; textSize = 26f })
-        content.addView(TextView(this).apply {
-            text = "号码归属地自动悬浮显示 · 中国联通 5G 诊断"
-            textSize = 15f
-            setPadding(0, 8, 0, 20)
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(24), dp(22), dp(24))
+            background = roundedBackground(Color.rgb(18, 32, 58), dp(24))
+        }
+        hero.addView(TextView(this).apply {
+            text = "CHINA CALLER ID"
+            textSize = 12f
+            letterSpacing = 0.16f
+            setTextColor(Color.rgb(160, 190, 232))
+        })
+        hero.addView(TextView(this).apply {
+            text = "来电归属地"
+            textSize = 29f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(7), 0, dp(5))
+        })
+        hero.addView(TextView(this).apply {
+            text = "号码出现在哪里，归属地就跟随显示在哪里"
+            textSize = 14f
+            setTextColor(Color.rgb(222, 231, 244))
+        })
+        content.addView(hero, matchWidth())
+
+        val quickStatus = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = roundedBackground(Color.WHITE, dp(20))
+        }
+        quickStatus.addView(TextView(this).apply {
+            text = "核心功能"
+            textSize = 17f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.rgb(28, 43, 66))
+        })
+        quickStatus.addView(TextView(this).apply {
+            text = "在拨号输入、来电界面和通话记录中识别号码，并在本机查询归属地。"
+            textSize = 13f
+            setTextColor(Color.rgb(94, 108, 128))
+            setPadding(0, dp(6), 0, dp(12))
         })
         overlayDisplaySwitch = Switch(this).apply {
-            text = "号码归属地悬浮显示"
-            textSize = 16f
+            text = "开启归属地悬浮显示"
+            textSize = 15f
+            setTextColor(Color.rgb(35, 49, 70))
             isChecked = com.chinacallerid.caller.OverlayDisplaySettings.isEnabled(this@MainActivity)
             setOnCheckedChangeListener { _, enabled ->
                 com.chinacallerid.caller.OverlayDisplaySettings.setEnabled(this@MainActivity, enabled)
             }
         }
-        content.addView(overlayDisplaySwitch, matchWidth())
-        content.addView(Button(this).apply {
-            text = "检查归属地显示服务"
-            setOnClickListener {
-                val enabled = isOverlayAccessibilityEnabled()
-                AlertDialog.Builder(this@MainActivity)
-                    .setTitle("归属地显示服务")
-                    .setMessage(
-                        if (enabled) "号码界面识别服务已启用。当前版本使用 Android 无障碍专用悬浮层，不再依赖普通应用悬浮窗权限。"
-                        else "请先启用号码界面识别服务。当前版本使用 Android 无障碍专用悬浮层，不需要单独授予“显示在其他应用上层”权限。"
-                    )
-                    .setPositiveButton("知道了", null)
-                    .show()
+        quickStatus.addView(overlayDisplaySwitch, matchWidth())
+        content.addView(quickStatus, matchWidth().apply { topMargin = dp(14) })
+
+        fun section(title: String, description: String): LinearLayout =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(18), dp(16), dp(18), dp(18))
+                background = roundedBackground(Color.WHITE, dp(20))
+                addView(TextView(this@MainActivity).apply {
+                    text = title
+                    textSize = 17f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setTextColor(Color.rgb(28, 43, 66))
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = description
+                    textSize = 13f
+                    setTextColor(Color.rgb(105, 117, 136))
+                    setPadding(0, dp(5), 0, dp(8))
+                })
             }
-        }, matchWidth())
-        content.addView(Button(this).apply {
-            text = "启用号码界面识别服务"
-            setOnClickListener { explainAndOpenAccessibilitySettings() }
-        }, matchWidth())
-        content.addView(Button(this).apply {
-            text = "后台常驻与省电设置"
-            setOnClickListener {
-                runCatching {
-                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                }.onFailure {
-                    runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                        .onFailure {
-                            Toast.makeText(this@MainActivity, "无法打开系统设置。", Toast.LENGTH_LONG).show()
-                        }
-                }
+        fun actionButton(label: String, onClick: (Button) -> Unit): Button =
+            Button(this).apply {
+                text = label
+                textSize = 14f
+                isAllCaps = false
+                setTextColor(Color.rgb(37, 73, 125))
+                background = roundedBackground(Color.rgb(237, 243, 251), dp(13))
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                minHeight = dp(46)
+                setOnClickListener { onClick(this) }
             }
+
+        val serviceSection = section(
+            "服务与权限",
+            "首次使用需要手动开启 Android 无障碍识别服务。省电设置可减少系统对后台恢复的限制。"
+        )
+        serviceSection.addView(actionButton("检查识别服务状态") {
+            val enabled = isOverlayAccessibilityEnabled()
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("归属地显示服务")
+                .setMessage(
+                    if (enabled) "号码界面识别服务已启用。当前使用 Android 无障碍专用悬浮层。"
+                    else "请先启用号码界面识别服务。此功能不需要普通应用悬浮窗权限。"
+                )
+                .setPositiveButton("知道了", null).show()
         }, matchWidth())
-        content.addView(Button(this).apply {
-            text = "授权网络诊断与通知权限"
-            setOnClickListener { requestAppPermissions() }
+        serviceSection.addView(actionButton("启用号码界面识别服务") {
+            explainAndOpenAccessibilitySettings()
         }, matchWidth())
-        content.addView(Button(this).apply {
-            text = "刷新设备与网络诊断"
-            setOnClickListener { refreshReport() }
-        }, matchWidth())
-        content.addView(Button(this).apply {
-            text = "查看归属地识别诊断"
-            setOnClickListener {
-                AlertDialog.Builder(this@MainActivity)
-                    .setTitle("归属地显示链路诊断")
-                    .setMessage(com.chinacallerid.caller.CallerRegionOverlayDiagnostics.report(this@MainActivity))
-                    .setPositiveButton("知道了", null)
-                    .setNeutralButton("分享诊断") { _, _ ->
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "China Caller ID 识别链路诊断")
-                            putExtra(Intent.EXTRA_TEXT, com.chinacallerid.caller.CallerRegionOverlayDiagnostics.report(this@MainActivity))
-                        }
-                        startActivity(Intent.createChooser(send, "分享识别诊断"))
+        serviceSection.addView(actionButton("后台常驻与省电设置") {
+            runCatching {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }.onFailure {
+                runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                    .onFailure {
+                        Toast.makeText(this@MainActivity, "无法打开系统设置。", Toast.LENGTH_LONG).show()
                     }
-                    .setNegativeButton("重置计数") { _, _ ->
-                        com.chinacallerid.caller.CallerRegionOverlayDiagnostics.reset(this@MainActivity)
-                        Toast.makeText(this@MainActivity, "识别诊断计数已重置。", Toast.LENGTH_SHORT).show()
+            }
+        }, matchWidth())
+        content.addView(serviceSection, matchWidth().apply { topMargin = dp(14) })
+
+        val toolsSection = section(
+            "诊断与辅助",
+            "查看设备网络信息、识别链路状态和可选的来电通知辅助。"
+        )
+        toolsSection.addView(actionButton("授权网络诊断与通知权限") { requestAppPermissions() }, matchWidth())
+        toolsSection.addView(actionButton("刷新设备与网络诊断") { refreshReport() }, matchWidth())
+        toolsSection.addView(actionButton("查看归属地识别诊断") {
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("归属地显示链路诊断")
+                .setMessage(com.chinacallerid.caller.CallerRegionOverlayDiagnostics.report(this@MainActivity))
+                .setPositiveButton("知道了", null)
+                .setNeutralButton("分享诊断") { _, _ ->
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "China Caller ID 识别链路诊断")
+                        putExtra(Intent.EXTRA_TEXT, com.chinacallerid.caller.CallerRegionOverlayDiagnostics.report(this@MainActivity))
                     }
-                    .show()
-            }
-        }, matchWidth())
-        content.addView(Button(this).apply {
-            text = "启用来电筛选角色（通知辅助）"
-            setOnClickListener { requestScreeningRole() }
-        }, matchWidth())
-        content.addView(Button(this).apply {
-            text = "分享诊断报告"
-            setOnClickListener {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "China Caller ID 网络诊断")
-                    putExtra(
-                        Intent.EXTRA_TEXT,
-                        report.text.toString() + "\n\n" +
-                            com.chinacallerid.caller.CallerRegionOverlayDiagnostics.report(this@MainActivity)
-                    )
+                    startActivity(Intent.createChooser(send, "分享识别诊断"))
                 }
-                startActivity(Intent.createChooser(send, "分享诊断报告"))
+                .setNegativeButton("重置计数") { _, _ ->
+                    com.chinacallerid.caller.CallerRegionOverlayDiagnostics.reset(this@MainActivity)
+                    Toast.makeText(this@MainActivity, "识别诊断计数已重置。", Toast.LENGTH_SHORT).show()
+                }.show()
+        }, matchWidth())
+        toolsSection.addView(actionButton("启用来电筛选角色（通知辅助）") { requestScreeningRole() }, matchWidth())
+        toolsSection.addView(actionButton("分享诊断报告") {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "China Caller ID 网络诊断")
+                putExtra(
+                    Intent.EXTRA_TEXT,
+                    report.text.toString() + "
+
+" +
+                        com.chinacallerid.caller.CallerRegionOverlayDiagnostics.report(this@MainActivity)
+                )
             }
+            startActivity(Intent.createChooser(send, "分享诊断报告"))
         }, matchWidth())
-        content.addView(Button(this).apply {
-            text = "检查软件更新"
-            setOnClickListener { checkForUpdates(this) }
-        }, matchWidth())
-        report = TextView(this).apply { textSize = 14f; setTextIsSelectable(true) }
-        content.addView(report, matchWidth())
+        content.addView(toolsSection, matchWidth().apply { topMargin = dp(14) })
+
+        val updateSection = section(
+            "软件更新",
+            "检查官方 GitHub 正式版本。正式版发布后，可从这里获取更新。"
+        )
+        updateSection.addView(actionButton("检查软件更新") { checkForUpdates(it) }, matchWidth())
+        content.addView(updateSection, matchWidth().apply { topMargin = dp(14) })
+
+        val reportCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(18))
+            background = roundedBackground(Color.WHITE, dp(20))
+        }
+        reportCard.addView(TextView(this).apply {
+            text = "设备状态报告"
+            textSize = 17f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.rgb(28, 43, 66))
+        })
+        report = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.rgb(75, 89, 110))
+            setTextIsSelectable(true)
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, dp(10), 0, 0)
+        }
+        reportCard.addView(report, matchWidth())
+        content.addView(reportCard, matchWidth().apply { topMargin = dp(14) })
+
         val root = ScrollView(this).apply {
+            clipToPadding = false
             addView(content)
             if (Build.VERSION.SDK_INT >= 35) {
                 setOnApplyWindowInsetsListener { view, insets ->
                     val safeInsets = insets.getInsets(
                         WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
                     )
-                    view.setPadding(
-                        safeInsets.left, safeInsets.top,
-                        safeInsets.right, safeInsets.bottom
-                    )
+                    view.setPadding(safeInsets.left, safeInsets.top, safeInsets.right, safeInsets.bottom)
                     insets
                 }
                 window.decorView.post { window.decorView.requestApplyInsets() }
@@ -444,6 +529,12 @@ class MainActivity : Activity() {
             Toast.makeText(this, "无法开始下载：${error.message}", Toast.LENGTH_LONG).show()
         }
     }
+
+    private fun roundedBackground(color: Int, radius: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius.toFloat()
+        }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
