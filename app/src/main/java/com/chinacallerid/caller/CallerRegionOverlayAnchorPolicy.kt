@@ -6,8 +6,7 @@ package com.chinacallerid.caller
  */
 internal object CallerRegionOverlayAnchorPolicy {
     fun isTextAnchor(className: String?, childCount: Int): Boolean {
-        val simpleName = className?.substringAfterLast('.')?.substringAfterLast('}
-).orEmpty()
+        val simpleName = className?.substringAfterLast('.')?.substringAfterLast(36.toChar()).orEmpty()
         val isTextWidget = simpleName.endsWith("TextView") ||
             simpleName.endsWith("EditText") ||
             simpleName == "Button"
@@ -16,8 +15,7 @@ internal object CallerRegionOverlayAnchorPolicy {
 
     /** Identifies compact interactive controls whose screen area must stay unobstructed. */
     fun isInteractiveObstacle(className: String?, clickable: Boolean, focusable: Boolean): Boolean {
-        val simpleName = className?.substringAfterLast('.')?.substringAfterLast('}
-).orEmpty()
+        val simpleName = className?.substringAfterLast('.')?.substringAfterLast(36.toChar()).orEmpty()
         val knownControl = simpleName in setOf(
             "Button", "ImageButton", "CompoundButton", "CheckBox", "RadioButton",
             "Switch", "SwitchCompat", "ToggleButton", "Spinner", "SeekBar"
