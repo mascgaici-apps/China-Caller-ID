@@ -89,7 +89,7 @@ class CallerRegionOverlayPlacementTest {
                 numberLeft = 20, numberTop = 100, numberRight = 100, numberBottom = 120,
                 screenWidth = 300, screenHeight = 200,
                 labelWidth = 100, labelHeight = 20, horizontalGap = 6, verticalGap = 2,
-                obstacles = listOf(CallerRegionOverlayObstacle(105, 90, 230, 130))
+                obstacles = listOf(CallerRegionOverlayObstacle(105, 90, 230, 120))
             )
         )
     }
