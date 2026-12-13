@@ -150,7 +150,7 @@ class CallerRegionOverlayService : AccessibilityService() {
                 }
                 if (!Thread.currentThread().isInterrupted && !destroyed) {
                     mainHandler.post {
-                        if (!destroyed && requestGeneration == generation.get()) renderResults(results)
+                        if (!destroyed && requestGeneration == generation.get()) renderResults(results, candidates)
                     }
                 }
             }
@@ -242,7 +242,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         output += VisibleNumber(number, key, Rect(bounds))
     }
 
-    private fun renderResults(results: List<OverlayResult>) {
+    private fun renderResults(results: List<OverlayResult>, visibleAnchors: List<VisibleNumber>) {
         val manager = windowManager ?: return
         val wanted = results.associateBy { it.key }
         overlays.keys.filter { it !in wanted }.toList().forEach { key ->
@@ -253,10 +253,10 @@ class CallerRegionOverlayService : AccessibilityService() {
         // Reserve every visible number anchor before placing any badge. This
         // prevents a badge for one call-log row from covering the number in a
         // neighboring row. Also reserve badges already placed in this pass.
-        val numberObstacles = results.map { result ->
-            result.key to CallerRegionOverlayObstacle(
-                result.bounds.left, result.bounds.top,
-                result.bounds.right, result.bounds.bottom
+        val numberObstacles = visibleAnchors.map { anchor ->
+            anchor.key to CallerRegionOverlayObstacle(
+                anchor.bounds.left, anchor.bounds.top,
+                anchor.bounds.right, anchor.bounds.bottom
             )
         }
         val placedLabelObstacles = ArrayList<CallerRegionOverlayObstacle>(results.size)
