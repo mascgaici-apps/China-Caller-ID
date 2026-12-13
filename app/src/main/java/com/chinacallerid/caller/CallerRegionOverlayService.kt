@@ -250,6 +250,17 @@ class CallerRegionOverlayService : AccessibilityService() {
                 runCatching { manager.removeView(view) }
             }
         }
+        // Reserve every visible number anchor before placing any badge. This
+        // prevents a badge for one call-log row from covering the number in a
+        // neighboring row. Also reserve badges already placed in this pass.
+        val numberObstacles = results.map { result ->
+            CallerRegionOverlayObstacle(
+                result.bounds.left, result.bounds.top,
+                result.bounds.right, result.bounds.bottom
+            )
+        }
+        val placedLabelObstacles = ArrayList<CallerRegionOverlayObstacle>(results.size)
+
         results.forEach { result ->
             val existingView = overlays[result.key] as? TextView
             val view = existingView ?: createLabel()
@@ -258,6 +269,12 @@ class CallerRegionOverlayService : AccessibilityService() {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             )
+            val obstacles = numberObstacles.filterNot { obstacle ->
+                obstacle.left == result.bounds.left &&
+                    obstacle.top == result.bounds.top &&
+                    obstacle.right == result.bounds.right &&
+                    obstacle.bottom == result.bounds.bottom
+            } + placedLabelObstacles
             val position = CallerRegionOverlayPlacement.calculate(
                 numberLeft = result.bounds.left,
                 numberTop = result.bounds.top,
@@ -268,7 +285,8 @@ class CallerRegionOverlayService : AccessibilityService() {
                 labelWidth = view.measuredWidth,
                 labelHeight = view.measuredHeight,
                 horizontalGap = dp(6),
-                verticalGap = dp(2)
+                verticalGap = dp(2),
+                obstacles = obstacles
             )
             if (position == null) {
                 // Never force a badge onto the number or a call control when
@@ -281,6 +299,9 @@ class CallerRegionOverlayService : AccessibilityService() {
 
             val safeX = position.x.coerceAtLeast(0)
             val targetY = position.y
+            placedLabelObstacles += CallerRegionOverlayObstacle(
+                safeX, targetY, safeX + view.measuredWidth, targetY + view.measuredHeight
+            )
             if (existingView == null) {
                 // Attach the label at its final coordinates so it never flashes
                 // at the top-left corner before the first layout update.
