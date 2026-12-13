@@ -25,7 +25,7 @@ object LandlineAreaCodeLookup {
         if (subscriberDigits !in 3..8) return null
         val cities = codes[code].orEmpty()
         if (cities.isBlank()) return null
-        return "$cities · 座机区号 $code"
+        return cities
     }
 
     private fun loadCodes(context: Context): Map<String, String> {
