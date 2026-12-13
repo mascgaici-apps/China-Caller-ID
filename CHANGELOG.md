@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.3 - System call-screen overlay compatibility
+
+- Render region labels with Android's accessibility-overlay window type so the enabled accessibility service can place labels above supported dialer and system call surfaces, including lock-screen and cover-display windows where Android exposes accessible number nodes.
+- Remove the unrelated draw-over-other-apps permission requirement; the accessibility service is the authorization boundary for these overlays.
+- Update in-app permission guidance to reflect the dedicated accessibility overlay.
+
+
 ## 0.3.1 - Update validation hardening
 
 - Validate APK asset MIME type and reject non-standard GitHub download ports or URL credentials.
