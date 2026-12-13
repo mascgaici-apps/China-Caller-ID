@@ -358,8 +358,14 @@ class MainActivity : Activity() {
                     }.getOrNull().orEmpty()
                     if (currentVersion.isBlank()) {
                         Toast.makeText(this, "无法读取当前软件版本。", Toast.LENGTH_LONG).show()
+                    } else if (AppUpdateChecker.isNewerVersion(currentVersion, release.versionName)) {
+                        Toast.makeText(
+                            this,
+                            "当前安装版本为 $currentVersion，高于最新正式发布版本 ${release.versionName}。当前安装的可能是尚未发布到正式更新通道的测试构建。",
+                            Toast.LENGTH_LONG
+                        ).show()
                     } else if (!AppUpdateChecker.isNewerVersion(release.versionName, currentVersion)) {
-                        Toast.makeText(this, "当前已是最新版本（$currentVersion）。", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "当前已是最新正式版本（$currentVersion）。", Toast.LENGTH_LONG).show()
                     } else {
                         val notes = release.notes.ifBlank { "本次更新未提供版本说明。" }
                         AlertDialog.Builder(this)
