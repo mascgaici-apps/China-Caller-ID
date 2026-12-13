@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.5 - Stable overlay tracking anchors
+
+- Give each region badge a stable identity based on the phone number and accessibility view identity, rather than its changing screen coordinates.
+- Reuse existing badge views and update their positions as list rows move, reducing remove/recreate flicker during scrolling.
+- Keep the existing non-touchable overlay behavior so labels do not intercept dialer controls.
+
 ## 0.3.4 - Responsive live number tracking
 
 - Reduce dial-pad text-change scan debounce to 35 ms and scroll tracking debounce to 28 ms, with a separate 65 ms window-transition scan.
