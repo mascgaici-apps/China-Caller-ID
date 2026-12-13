@@ -207,7 +207,17 @@ class CallerRegionOverlayService : AccessibilityService() {
                         if (!contains(value)) append(value)
                     }
             }
-            val number = PhoneNumberTextMatcher.extractSingleMainlandPhoneNumber(text) ?: return
+            val number = PhoneNumberTextMatcher.extractSingleMainlandPhoneNumber(text)
+            if (number == null) {
+                // A deletion below the seven-digit mobile allocation threshold
+                // must immediately invalidate the previous dial-pad badge.
+                val className = source.className?.toString().orEmpty()
+                if (className.endsWith("EditText")) {
+                    pendingEventAnchor = null
+                    pendingEventPackage = packageName
+                }
+                return
+            }
             val bounds = Rect()
             source.getBoundsInScreen(bounds)
             val screenBounds = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
