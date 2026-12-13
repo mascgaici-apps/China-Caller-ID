@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">China Caller ID</string>
+    <string name="accessibility_service_description">仅在受支持的电话拨号器、联系人、短信和系统来电界面中读取当前可见的号码文字及位置，在号码附近显示本地归属地标签。屏幕内容仅在本机处理，不会上传。</string>
+</resources>

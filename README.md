@@ -3,7 +3,8 @@
 Android app for mainland-China caller-region lookup and Samsung SM-F731N / China Unicom 5G diagnostics.
 
 ## Modules
-- Caller ID: Android CallScreeningService integration (keeps Samsung Phone as the default dialer), a local SQLite prefix database, and a notification containing the matched region. Calls are always passed through.
+- Caller ID: local SQLite prefix lookup and optional CallScreeningService notification fallback. Calls are always passed through.
+- Visible region overlay (in development): an opt-in AccessibilityService reads visible number text and screen bounds in supported dialer, in-call, contacts, and messaging screens, then draws non-touchable translucent labels above those apps. It does not modify Samsung Phone's internal layout. Compatibility with the target Samsung firmware is not yet device-verified.
 - 5G diagnostics: best-effort device/build/SIM/network observations through public Android APIs, plus the published SM-F731N NR band profile. It does not claim to unlock modem bands, edit CSC, or force NR modes.
 
 ## Offline phone-prefix data
@@ -15,7 +16,7 @@ Phone-prefix attribution is approximate. Number portability means the originally
 
 ## In-app updates
 
-The app checks the latest stable GitHub Release for this repository when the user taps **检查软件更新**. Published releases must include the signed APK asset named `china-caller-id.apk`; the app validates the GitHub download URL before handing the APK to Android Download Manager. Android displays the download notification and retains control of installation confirmation. On Android 8 and later, the download/install source may need permission under **Install unknown apps**. The app never silently installs updates.
+The app checks the latest stable GitHub Release for this repository when the user taps **检查软件更新**. Published releases must include the signed APK asset named `china-caller-id.apk`; the app validates the GitHub download URL before handing the APK to Android Download Manager. When the download completes, an internal receiver hands the APK to Android PackageInstaller and opens the system confirmation UI. Android retains control of installation confirmation. On Android 8 and later, the app may need permission under **Install unknown apps**. The app never silently installs updates.
 
 To publish an update, increment both `versionCode` and `versionName` in `app/build.gradle.kts`, update `CHANGELOG.md`, and push the change to `main`. The `Publish Android Release` workflow checks whether that version already has a GitHub Release; if not, it runs tests and lint, builds with the existing organization signing secrets, verifies the recorded certificate fingerprint and package identity, creates the matching version tag, and publishes the APK as a GitHub Release asset. Ordinary commits that do not bump the app version will not create duplicate releases. Keep the same application ID and organization signing key for every release. Do not distribute debug APKs as updates.
 
