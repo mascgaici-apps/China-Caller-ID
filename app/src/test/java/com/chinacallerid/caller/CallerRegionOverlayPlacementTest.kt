@@ -53,6 +53,35 @@ class CallerRegionOverlayPlacementTest {
     }
 
     @Test
+    fun avoidsCoveringAnotherVisibleNumber() {
+        assertEquals(
+            CallerRegionOverlayPosition(20, 62),
+            CallerRegionOverlayPlacement.calculate(
+                numberLeft = 20, numberTop = 40, numberRight = 100, numberBottom = 60,
+                screenWidth = 300, screenHeight = 200,
+                labelWidth = 100, labelHeight = 20, horizontalGap = 6, verticalGap = 2,
+                obstacles = listOf(CallerRegionOverlayObstacle(108, 35, 190, 60))
+            )
+        )
+    }
+
+    @Test
+    fun hidesLabelWhenEveryCandidateWouldCoverAnotherNumber() {
+        assertNull(
+            CallerRegionOverlayPlacement.calculate(
+                numberLeft = 20, numberTop = 40, numberRight = 100, numberBottom = 60,
+                screenWidth = 300, screenHeight = 100,
+                labelWidth = 100, labelHeight = 30, horizontalGap = 6, verticalGap = 2,
+                obstacles = listOf(
+                    CallerRegionOverlayObstacle(108, 35, 190, 65),
+                    CallerRegionOverlayObstacle(0, 70, 150, 100),
+                    CallerRegionOverlayObstacle(0, 0, 150, 38)
+                )
+            )
+        )
+    }
+
+    @Test
     fun hidesLabelWhenItIsLargerThanTheScreen() {
         assertNull(
             CallerRegionOverlayPlacement.calculate(
