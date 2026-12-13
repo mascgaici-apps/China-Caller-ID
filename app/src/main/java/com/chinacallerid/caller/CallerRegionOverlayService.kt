@@ -691,10 +691,10 @@ class CallerRegionOverlayService : AccessibilityService() {
         private const val packageNameSelf = "com.chinacallerid"
         // Keep number tracking responsive while coalescing the event bursts emitted
         // by Samsung dial-pad edits and fast list scrolling.
-        private const val SCAN_DELAY_MS = 55L
-        private const val TEXT_SCAN_DELAY_MS = 35L
-        private const val SCROLL_SCAN_DELAY_MS = 28L
-        private const val WINDOW_SCAN_DELAY_MS = 65L
+        private const val SCAN_DELAY_MS = 40L
+        private const val TEXT_SCAN_DELAY_MS = 24L
+        private const val SCROLL_SCAN_DELAY_MS = 16L
+        private const val WINDOW_SCAN_DELAY_MS = 45L
         private const val MAX_LABELS = 20
         private const val MAX_TREE_DEPTH = 24
         private const val MAX_SCANNED_NODES = 4_000
