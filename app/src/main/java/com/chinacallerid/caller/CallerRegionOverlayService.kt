@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
+import android.hardware.display.DisplayManager
+import android.util.DisplayMetrics
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -32,8 +34,17 @@ class CallerRegionOverlayService : AccessibilityService() {
     // Region lookup is local and deterministic; memoizing it keeps repeated scroll
     // frames from waiting behind identical database queries.
     private val regionLabelCache = ConcurrentHashMap<String, String?>()
-    private val overlays = linkedMapOf<String, View>()
-    private var windowManager: WindowManager? = null
+    private data class OverlayHost(val context: Context, val manager: WindowManager, val metrics: DisplayMetrics)
+    private data class OverlayEntry(val view: View, val manager: WindowManager)
+    private data class RootEntry(val root: AccessibilityNodeInfo, val displayId: Int)
+    private val overlays = linkedMapOf<String, OverlayEntry>()
+    private val overlayHosts = mutableMapOf<Int, OverlayHost>()
+    private val displayManager by lazy { getSystemService(Context.DISPLAY_SERVICE) as DisplayManager }
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = invalidateDisplayHosts()
+        override fun onDisplayRemoved(displayId: Int) = invalidateDisplayHosts()
+        override fun onDisplayChanged(displayId: Int) = invalidateDisplayHosts()
+    }
     private var scanRunnable: Runnable? = null
     private var lookupFuture: Future<*>? = null
     private var pendingEventAnchor: VisibleNumber? = null
@@ -53,7 +64,7 @@ class CallerRegionOverlayService : AccessibilityService() {
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onServiceConnected() {
         super.onServiceConnected()
-        windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+        displayManager.registerDisplayListener(displayListener, mainHandler)
         if (!displaySettingReceiverRegistered) {
             val filter = android.content.IntentFilter(OverlayDisplaySettings.ACTION_CHANGED)
             if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -73,6 +84,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         // every label from fresh accessibility coordinates instead of retaining
         // positions measured for the previous screen configuration.
         clearOverlays()
+        overlayHosts.clear()
         scheduleScan()
     }
 
@@ -124,6 +136,8 @@ class CallerRegionOverlayService : AccessibilityService() {
         }
         mainHandler.removeCallbacksAndMessages(null)
         clearOverlays()
+        overlayHosts.clear()
+        runCatching { displayManager.unregisterDisplayListener(displayListener) }
         lookupExecutor.shutdownNow()
         super.onDestroy()
     }
@@ -158,13 +172,23 @@ class CallerRegionOverlayService : AccessibilityService() {
         // top-level window owns focus. Inspect only explicitly supported phone
         // packages across interactive windows; never traverse arbitrary apps.
         val roots = runCatching {
-            windows.mapNotNull { window -> runCatching { window.root }.getOrNull() }
+            windows.mapNotNull { window ->
+                runCatching { window.root }.getOrNull()?.let { root ->
+                    RootEntry(root, if (android.os.Build.VERSION.SDK_INT >= 30) window.displayId
+                    else android.view.Display.DEFAULT_DISPLAY)
+                }
+            }
         }.getOrDefault(mutableListOf()).toMutableList()
-        // Keep the active root as a fallback even when the window list contains
-        // only an overlay or a vendor window whose root is temporarily unavailable.
         rootInActiveWindow?.let { activeRoot ->
             val activePackage = activeRoot.packageName?.toString()
-            if (CallerRegionOverlayWindowPolicy.isSupported(activePackage)) roots.add(activeRoot) else {
+            if (CallerRegionOverlayWindowPolicy.isSupported(activePackage)) {
+                if (roots.none { it.root.windowId == activeRoot.windowId }) {
+                    roots.add(RootEntry(activeRoot, displayIdForWindow(activeRoot.windowId)))
+                } else {
+                    @Suppress("DEPRECATION")
+                    activeRoot.recycle()
+                }
+            } else {
                 @Suppress("DEPRECATION")
                 activeRoot.recycle()
             }
@@ -176,23 +200,23 @@ class CallerRegionOverlayService : AccessibilityService() {
         }
 
         val candidates = ArrayList<VisibleNumber>(MAX_LABELS)
-        val interactiveObstacles = ArrayList<Rect>()
-        val screenBounds = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+        val obstaclesByDisplay = linkedMapOf<Int, MutableList<Rect>>()
         val scannedNodeCount = intArrayOf(0)
-        val supportedWindowCount = roots.count { root ->
-            CallerRegionOverlayWindowPolicy.isSupported(root.packageName?.toString())
+        val supportedWindowCount = roots.count { entry ->
+            CallerRegionOverlayWindowPolicy.isSupported(entry.root.packageName?.toString())
         }
-        roots.forEach { root ->
+        roots.forEach { entry ->
+            val root = entry.root
             try {
                 val activePackage = root.packageName?.toString()
                 if (!CallerRegionOverlayWindowPolicy.isSupported(activePackage)) return@forEach
-                collectVisibleNumbers(
-                    root, candidates, interactiveObstacles, 0, screenBounds, scannedNodeCount
-                )
-                val eventPackage = pendingEventPackage
+                val host = overlayHost(entry.displayId) ?: return@forEach
+                val screenBounds = Rect(0, 0, host.metrics.widthPixels, host.metrics.heightPixels)
+                val obstacles = obstaclesByDisplay.getOrPut(entry.displayId) { arrayListOf() }
+                collectVisibleNumbers(root, candidates, obstacles, 0, screenBounds, scannedNodeCount, entry.displayId)
                 val eventAnchor = pendingEventAnchor
-                if (eventPackage == activePackage && eventAnchor != null) {
-                    addCandidate(eventAnchor.number, eventAnchor.bounds, candidates, eventAnchor.identity)
+                if (pendingEventPackage == activePackage && eventAnchor != null) {
+                    addCandidate(eventAnchor.number, eventAnchor.bounds, candidates, eventAnchor.identity, entry.displayId)
                     pendingEventPackage = null
                     pendingEventAnchor = null
                 }
@@ -214,12 +238,9 @@ class CallerRegionOverlayService : AccessibilityService() {
 
         // Remove labels whose exact number-and-bounds anchor is no longer in
         // any supported visible phone window before starting database work.
-        val visibleKeys = candidates.mapTo(HashSet(candidates.size)) { it.key }
-        val manager = windowManager
+        val visibleKeys = candidates.mapTo(HashSet(candidates.size)) { overlayKey(it.displayId, it.key) }
         overlays.keys.filter { it !in visibleKeys }.toList().forEach { key ->
-            overlays.remove(key)?.let { view ->
-                if (manager != null) runCatching { manager.removeView(view) }
-            }
+            overlays.remove(key)?.let { entry -> runCatching { entry.manager.removeView(entry.view) } }
         }
         lookupFuture?.cancel(true)
         val requestGeneration = generation.incrementAndGet()
@@ -238,12 +259,12 @@ class CallerRegionOverlayService : AccessibilityService() {
                     CallerRegionOverlayDiagnostics.recordLookup(applicationContext, label != null)
                     if (label == null) continue
                     if (Thread.currentThread().isInterrupted || destroyed) return@submit
-                    results += OverlayResult(item.key, item.bounds, label)
+                    results += OverlayResult(item.key, item.bounds, label, item.displayId)
                 }
                 if (!Thread.currentThread().isInterrupted && !destroyed) {
                     mainHandler.post {
                         if (!destroyed && requestGeneration == generation.get()) {
-                            renderResults(results, candidates, interactiveObstacles)
+                            renderResults(results, candidates, obstaclesByDisplay)
                         }
                     }
                 }
@@ -296,7 +317,7 @@ class CallerRegionOverlayService : AccessibilityService() {
             val identity = source.viewIdResourceName?.takeIf { it.isNotBlank() }
                 ?: source.className?.toString().orEmpty()
             val key = stableOverlayKey(number, identity)
-            pendingEventAnchor = VisibleNumber(number, key, Rect(bounds), identity)
+            pendingEventAnchor = VisibleNumber(number, key, Rect(bounds), identity, android.view.Display.DEFAULT_DISPLAY)
             pendingEventPackage = packageName
         } finally {
             @Suppress("DEPRECATION")
@@ -310,7 +331,8 @@ class CallerRegionOverlayService : AccessibilityService() {
         interactiveObstacles: MutableList<Rect>,
         depth: Int,
         screenBounds: Rect,
-        scannedNodeCount: IntArray
+        scannedNodeCount: IntArray,
+        displayId: Int
     ) {
         // Bound total work as well as recursion depth. Some vendor accessibility
         // trees contain very wide recycled hierarchies; a depth limit alone does
@@ -370,7 +392,7 @@ class CallerRegionOverlayService : AccessibilityService() {
                         if (output.size < MAX_LABELS) {
                             val identity = node.viewIdResourceName?.takeIf { it.isNotBlank() }
                                 ?: node.className?.toString().orEmpty()
-                            addCandidate(number, visibleBounds, output, identity)
+                            addCandidate(number, visibleBounds, output, identity, displayId)
                         }
                     }
                 }
@@ -379,7 +401,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         for (index in 0 until node.childCount) {
             val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
             try {
-                collectVisibleNumbers(child, output, interactiveObstacles, depth + 1, screenBounds, scannedNodeCount)
+                collectVisibleNumbers(child, output, interactiveObstacles, depth + 1, screenBounds, scannedNodeCount, displayId)
             } finally {
                 @Suppress("DEPRECATION")
                 child.recycle()
@@ -402,7 +424,8 @@ class CallerRegionOverlayService : AccessibilityService() {
         number: String,
         bounds: Rect,
         output: MutableList<VisibleNumber>,
-        identity: String
+        identity: String,
+        displayId: Int
     ) {
         val overlappingIndex = output.indexOfFirst { existing ->
             existing.number == number && existing.identity == identity && Rect.intersects(existing.bounds, bounds)
@@ -423,67 +446,66 @@ class CallerRegionOverlayService : AccessibilityService() {
             if (newArea >= oldArea) return
             output.removeAt(existingIndex)
         }
-        output += VisibleNumber(number, key, Rect(bounds), identity)
+        output += VisibleNumber(number, key, Rect(bounds), identity, displayId)
     }
 
     private fun renderResults(
         results: List<OverlayResult>,
         visibleAnchors: List<VisibleNumber>,
-        interactiveObstacles: List<Rect>
+        obstaclesByDisplay: Map<Int, List<Rect>>
     ) {
-        val manager = windowManager ?: return
-        val wanted = results.associateBy { it.key }
+        val wanted = results.mapTo(HashSet(results.size)) { overlayKey(it.displayId, it.key) }
         overlays.keys.filter { it !in wanted }.toList().forEach { key ->
-            overlays.remove(key)?.let { view ->
-                runCatching { manager.removeView(view) }
-            }
+            overlays.remove(key)?.let { entry -> runCatching { entry.manager.removeView(entry.view) } }
         }
         // Reserve every visible number anchor before placing any badge. This
         // prevents a badge for one call-log row from covering the number in a
         // neighboring row. Also reserve badges already placed in this pass.
-        val numberObstacles = visibleAnchors.map { anchor ->
-            anchor.key to CallerRegionOverlayObstacle(
-                anchor.bounds.left, anchor.bounds.top,
-                anchor.bounds.right, anchor.bounds.bottom
-            )
-        }
-        val placedLabelObstacles = ArrayList<CallerRegionOverlayObstacle>(results.size)
+        val placedByDisplay = mutableMapOf<Int, MutableList<CallerRegionOverlayObstacle>>()
 
         results.forEach { result ->
-            val existingView = overlays[result.key] as? TextView
-            val view = existingView ?: createLabel()
+            val host = overlayHost(result.displayId) ?: return@forEach
+            val entryKey = overlayKey(result.displayId, result.key)
+            val existingEntry = overlays[entryKey]
+            val existingView = existingEntry?.view as? TextView
+            val view = existingView ?: createLabel(host.context)
             view.text = result.label
             view.measure(
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             )
-            val controlObstacles = interactiveObstacles
+            val controlObstacles = obstaclesByDisplay[result.displayId].orEmpty()
                 .filterNot { it == result.bounds }
                 .map { bounds ->
                     CallerRegionOverlayObstacle(bounds.left, bounds.top, bounds.right, bounds.bottom)
                 }
-            val obstacles = numberObstacles
-                .filterNot { (key, _) -> key == result.key }
-                .map { (_, obstacle) -> obstacle } + controlObstacles + placedLabelObstacles
+            val numberObstacles = visibleAnchors.filter { it.displayId == result.displayId && it.key != result.key }
+                .map { anchor -> CallerRegionOverlayObstacle(
+                    anchor.bounds.left, anchor.bounds.top, anchor.bounds.right, anchor.bounds.bottom
+                ) }
+            val placed = placedByDisplay.getOrPut(result.displayId) { arrayListOf() }
+            val obstacles = numberObstacles + controlObstacles.map { bounds ->
+                CallerRegionOverlayObstacle(bounds.left, bounds.top, bounds.right, bounds.bottom)
+            } + placed
             val position = CallerRegionOverlayPlacement.calculate(
                 numberLeft = result.bounds.left,
                 numberTop = result.bounds.top,
                 numberRight = result.bounds.right,
                 numberBottom = result.bounds.bottom,
-                screenWidth = resources.displayMetrics.widthPixels,
-                screenHeight = resources.displayMetrics.heightPixels,
+                screenWidth = host.metrics.widthPixels,
+                screenHeight = host.metrics.heightPixels,
                 labelWidth = view.measuredWidth,
                 labelHeight = view.measuredHeight,
-                horizontalGap = dp(6),
-                verticalGap = dp(2),
+                horizontalGap = dp(6, host.context),
+                verticalGap = dp(2, host.context),
                 obstacles = obstacles
             )
             if (position == null) {
                 CallerRegionOverlayDiagnostics.recordOverlay(this, "placement_rejected")
                 // Never force a badge onto the number or a call control when
                 // the current viewport has no safe, non-overlapping placement.
-                overlays.remove(result.key)?.let { unsafeView ->
-                    runCatching { manager.removeView(unsafeView) }
+                overlays.remove(entryKey)?.let { unsafeEntry ->
+                    runCatching { unsafeEntry.manager.removeView(unsafeEntry.view) }
                 }
                 return@forEach
             }
@@ -507,11 +529,11 @@ class CallerRegionOverlayService : AccessibilityService() {
                     x = safeX
                     y = targetY
                 }
-                runCatching { manager.addView(view, params) }
+                runCatching { host.manager.addView(view, params) }
                     .onSuccess {
                         CallerRegionOverlayDiagnostics.recordOverlay(this, "added")
-                        overlays[result.key] = view
-                        placedLabelObstacles += CallerRegionOverlayObstacle(
+                        overlays[entryKey] = OverlayEntry(view, host.manager)
+                        placed += CallerRegionOverlayObstacle(
                             safeX, targetY, safeX + view.measuredWidth, targetY + view.measuredHeight
                         )
                     }
@@ -539,14 +561,14 @@ class CallerRegionOverlayService : AccessibilityService() {
                         safeX, targetY, safeX + view.measuredWidth, targetY + view.measuredHeight
                     )
                 } else {
-                    overlays.remove(result.key)
-                    runCatching { manager.removeView(view) }
+                    overlays.remove(entryKey)
+                    runCatching { host.manager.removeView(view) }
                 }
             }
         }
     }
 
-    private fun createLabel(): TextView = TextView(this).apply {
+    private fun createLabel(context: Context): TextView = TextView(context).apply {
         // A restrained system-chip appearance: compact typography, opaque-enough
         // contrast, subtle outline and a small elevation without a flashy glow.
         textSize = 11f
@@ -554,14 +576,14 @@ class CallerRegionOverlayService : AccessibilityService() {
         letterSpacing = 0.01f
         includeFontPadding = false
         setTextColor(Color.rgb(248, 249, 250))
-        setPadding(dp(9), dp(5), dp(9), dp(5))
-        minHeight = dp(26)
+        setPadding(dp(9, context), dp(5, context), dp(9, context), dp(5, context))
+        minHeight = dp(26, context)
         alpha = 0.96f
-        elevation = dp(2).toFloat()
+        elevation = dp(2, context).toFloat()
         background = GradientDrawable().apply {
             setColor(Color.argb(232, 32, 33, 36))
             cornerRadius = dp(9).toFloat()
-            setStroke(dp(1), Color.argb(42, 255, 255, 255))
+            setStroke(dp(1, context), Color.argb(42, 255, 255, 255))
         }
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         isClickable = false
@@ -576,18 +598,52 @@ class CallerRegionOverlayService : AccessibilityService() {
         generation.incrementAndGet()
         lookupFuture?.cancel(true)
         lookupFuture = null
-        val manager = windowManager
-        overlays.values.toList().forEach { view ->
-            if (manager != null) runCatching { manager.removeView(view) }
+        overlays.values.toList().forEach { entry ->
+            runCatching { entry.manager.removeView(entry.view) }
         }
         overlays.clear()
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun overlayHost(displayId: Int): OverlayHost? {
+        overlayHosts[displayId]?.let { return it }
+        return runCatching {
+            val hostContext = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val display = displayManager.getDisplay(displayId) ?: return null
+                createDisplayContext(display).createWindowContext(
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null
+                )
+            } else {
+                if (displayId != android.view.Display.DEFAULT_DISPLAY) return null
+                this
+            }
+            val manager = hostContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return null
+            OverlayHost(hostContext, manager, hostContext.resources.displayMetrics).also {
+                overlayHosts[displayId] = it
+            }
+        }.getOrNull()
+    }
 
-    private data class VisibleNumber(val number: String, val key: String, val bounds: Rect, val identity: String)
-    private data class OverlayResult(val key: String, val bounds: Rect, val label: String)
+    private fun displayIdForWindow(windowId: Int): Int {
+        if (android.os.Build.VERSION.SDK_INT < 30) return android.view.Display.DEFAULT_DISPLAY
+        return windows.firstOrNull { it.id == windowId }?.displayId ?: android.view.Display.DEFAULT_DISPLAY
+    }
+
+    private fun overlayKey(displayId: Int, key: String): String = "$displayId|$key"
+
+    private fun invalidateDisplayHosts() {
+        if (destroyed) return
+        clearOverlays()
+        overlayHosts.clear()
+        scheduleScan()
+    }
+
+    private fun dp(value: Int, context: Context = this): Int =
+        (value * context.resources.displayMetrics.density).toInt()
+
+    private data class VisibleNumber(
+        val number: String, val key: String, val bounds: Rect, val identity: String, val displayId: Int
+    )
+    private data class OverlayResult(val key: String, val bounds: Rect, val label: String, val displayId: Int)
 
     companion object {
         private const val packageNameSelf = "com.chinacallerid"
