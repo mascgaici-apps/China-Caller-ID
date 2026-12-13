@@ -458,7 +458,7 @@ class CallerRegionOverlayService : AccessibilityService() {
             if (newArea >= oldArea) return
             output.removeAt(overlappingIndex)
         }
-        val key = stableOverlayKey(number, identity)
+        val key = stableOverlayKey(number, identity, bounds)
         val existingIndex = output.indexOfFirst { it.displayId == displayId && it.key == key }
         if (existingIndex >= 0) {
             val existing = output[existingIndex]
