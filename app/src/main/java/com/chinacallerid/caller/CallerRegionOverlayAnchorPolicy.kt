@@ -6,10 +6,22 @@ package com.chinacallerid.caller
  */
 internal object CallerRegionOverlayAnchorPolicy {
     fun isTextAnchor(className: String?, childCount: Int): Boolean {
-        val simpleName = className?.substringAfterLast('.')?.substringAfterLast('$').orEmpty()
+        val simpleName = className?.substringAfterLast('.')?.substringAfterLast('}
+).orEmpty()
         val isTextWidget = simpleName.endsWith("TextView") ||
             simpleName.endsWith("EditText") ||
             simpleName == "Button"
         return isTextWidget || childCount == 0
+    }
+
+    /** Identifies compact interactive controls whose screen area must stay unobstructed. */
+    fun isInteractiveObstacle(className: String?, clickable: Boolean, focusable: Boolean): Boolean {
+        val simpleName = className?.substringAfterLast('.')?.substringAfterLast('}
+).orEmpty()
+        val knownControl = simpleName in setOf(
+            "Button", "ImageButton", "CompoundButton", "CheckBox", "RadioButton",
+            "Switch", "SwitchCompat", "ToggleButton", "Spinner", "SeekBar"
+        )
+        return knownControl || (clickable && focusable)
     }
 }
