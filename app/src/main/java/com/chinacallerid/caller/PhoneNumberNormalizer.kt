@@ -10,10 +10,13 @@ object PhoneNumberNormalizer {
      * Dial-pad input can therefore resolve from digit seven without waiting
      * for the remaining four subscriber digits.
      */
-    fun toMobileLookupPrefix(raw: String?): String? {
+    fun toMobileLookupNumber(raw: String?): String? {
         val digits = normalizeDigits(raw) ?: return null
-        return digits.takeIf { it.length in 7..11 && isMainlandMobile(it) }?.take(7)
+        return digits.takeIf { it.length in 7..11 && isMainlandMobile(it) }
     }
+
+    fun toMobileLookupPrefix(raw: String?): String? =
+        toMobileLookupNumber(raw)?.take(7)
 
     /** Normalize a domestic fixed-line number, including +86 / 0086 international form. */
     fun toLandlineLookupNumber(raw: String?): String? {
