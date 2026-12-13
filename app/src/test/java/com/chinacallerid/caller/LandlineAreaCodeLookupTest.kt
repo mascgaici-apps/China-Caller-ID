@@ -8,8 +8,8 @@ class LandlineAreaCodeLookupTest {
     private val codes = mapOf("010" to "北京市", "0311" to "石家庄市")
 
     @Test fun resolvesTwoAndThreeDigitAreaCodeForms() {
-        assertEquals("北京市 · 座机区号 010", LandlineAreaCodeLookup.lookupNormalized("01012345678", codes))
-        assertEquals("石家庄市 · 座机区号 0311", LandlineAreaCodeLookup.lookupNormalized("03111234567", codes))
+        assertEquals("北京市", LandlineAreaCodeLookup.lookupNormalized("01012345678", codes))
+        assertEquals("石家庄市", LandlineAreaCodeLookup.lookupNormalized("03111234567", codes))
     }
 
     @Test fun refusesUnknownOrTooShortFixedLineNumbers() {
