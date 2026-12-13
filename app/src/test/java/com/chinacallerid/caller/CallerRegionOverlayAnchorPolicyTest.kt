@@ -19,6 +19,20 @@ class CallerRegionOverlayAnchorPolicyTest {
     }
 
     @Test
+    fun recognizesStandardInteractiveControlsAsProtectedAreas() {
+        assertTrue(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.widget.Button", false, false))
+        assertTrue(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.widget.ImageButton", false, false))
+        assertTrue(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.widget.Switch", false, false))
+    }
+
+    @Test
+    fun recognizesCustomFocusableClickableControls() {
+        assertTrue(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.view.View", true, true))
+        assertFalse(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.view.View", true, false))
+        assertFalse(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.view.ViewGroup", false, false))
+    }
+
+    @Test
     fun rejectsAggregateContainersWithChildren() {
         assertFalse(CallerRegionOverlayAnchorPolicy.isTextAnchor("android.view.ViewGroup", 3))
         assertFalse(CallerRegionOverlayAnchorPolicy.isTextAnchor("android.widget.LinearLayout", 2))
