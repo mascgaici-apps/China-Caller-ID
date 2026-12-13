@@ -8,7 +8,6 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
-import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -134,7 +133,7 @@ class CallerRegionOverlayService : AccessibilityService() {
     }
 
     private fun scanActiveWindow() {
-        if (!OverlayDisplaySettings.isEnabled(this) || !Settings.canDrawOverlays(this)) {
+        if (!OverlayDisplaySettings.isEnabled(this)) {
             clearOverlays()
             return
         }
@@ -454,7 +453,7 @@ class CallerRegionOverlayService : AccessibilityService() {
                 val params = WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.WRAP_CONTENT,
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                         WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
