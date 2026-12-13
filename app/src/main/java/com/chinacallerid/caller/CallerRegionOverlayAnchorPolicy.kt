@@ -20,6 +20,9 @@ internal object CallerRegionOverlayAnchorPolicy {
             "Button", "ImageButton", "CompoundButton", "CheckBox", "RadioButton",
             "Switch", "SwitchCompat", "ToggleButton", "Spinner", "SeekBar"
         )
-        return knownControl || (clickable && focusable)
+        // Vendor call controls are not always focusable in Samsung's accessibility tree.
+        // A clickable node with a compact, on-screen bound is still protected by the
+        // caller before it is added as an obstacle; do not require focusability here.
+        return knownControl || clickable
     }
 }
