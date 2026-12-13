@@ -32,6 +32,8 @@ class CallerRegionOverlayService : AccessibilityService() {
     private var windowManager: WindowManager? = null
     private var scanScheduled = false
     private var lookupFuture: Future<*>? = null
+    private var pendingEventAnchor: VisibleNumber? = null
+    private var pendingEventPackage: String? = null
     @Volatile private var destroyed = false
 
     override fun onServiceConnected() {
@@ -66,6 +68,9 @@ class CallerRegionOverlayService : AccessibilityService() {
 
         val packageName = event.packageName?.toString() ?: return
         if (packageName == packageNameSelf || packageName !in supportedDialerPackages) return
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+            captureEventTextAnchor(event, packageName)
+        }
         scheduleScan()
     }
 
@@ -111,6 +116,13 @@ class CallerRegionOverlayService : AccessibilityService() {
         val screenBounds = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
         try {
             collectVisibleNumbers(root, candidates, interactiveObstacles, 0, screenBounds, intArrayOf(0))
+            val eventPackage = pendingEventPackage
+            val eventAnchor = pendingEventAnchor
+            pendingEventPackage = null
+            pendingEventAnchor = null
+            if (eventPackage == activePackage && eventAnchor != null) {
+                addCandidate(eventAnchor.number, eventAnchor.bounds, candidates)
+            }
         } finally {
             @Suppress("DEPRECATION")
             root.recycle()
@@ -160,6 +172,40 @@ class CallerRegionOverlayService : AccessibilityService() {
                 }
             }
         }.getOrNull()
+    }
+
+    /**
+     * Samsung's dial-pad input can expose the edited value on the text-change
+     * event source even when the active-window tree omits that transient node.
+     * Capture its exact bounds once, then merge it into the next debounced scan.
+     */
+    private fun captureEventTextAnchor(event: AccessibilityEvent, packageName: String) {
+        val source = event.source ?: return
+        try {
+            if (!source.isVisibleToUser ||
+                !CallerRegionOverlayAnchorPolicy.isTextAnchor(source.className?.toString(), source.childCount)
+            ) return
+            val text = buildString {
+                source.text?.toString()?.let(::append)
+                source.contentDescription?.toString()?.let {
+                    if (isNotEmpty()) append(' ')
+                    append(it)
+                }
+            }
+            val number = PhoneNumberTextMatcher.extractSingleMainlandPhoneNumber(text) ?: return
+            val bounds = Rect()
+            source.getBoundsInScreen(bounds)
+            val screenBounds = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+            if (bounds.isEmpty || !bounds.intersect(screenBounds) ||
+                !isPlausibleNumberAnchor(bounds, screenBounds)
+            ) return
+            val key = "$number:${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
+            pendingEventAnchor = VisibleNumber(number, key, Rect(bounds))
+            pendingEventPackage = packageName
+        } finally {
+            @Suppress("DEPRECATION")
+            source.recycle()
+        }
     }
 
     private fun collectVisibleNumbers(
@@ -290,9 +336,6 @@ class CallerRegionOverlayService : AccessibilityService() {
                 anchor.bounds.right, anchor.bounds.bottom
             )
         }
-        val controlObstacles = interactiveObstacles.map { bounds ->
-            CallerRegionOverlayObstacle(bounds.left, bounds.top, bounds.right, bounds.bottom)
-        }
         val placedLabelObstacles = ArrayList<CallerRegionOverlayObstacle>(results.size)
 
         results.forEach { result ->
@@ -303,6 +346,11 @@ class CallerRegionOverlayService : AccessibilityService() {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             )
+            val controlObstacles = interactiveObstacles
+                .filterNot { it == result.bounds }
+                .map { bounds ->
+                    CallerRegionOverlayObstacle(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                }
             val obstacles = numberObstacles
                 .filterNot { (key, _) -> key == result.key }
                 .map { (_, obstacle) -> obstacle } + controlObstacles + placedLabelObstacles
