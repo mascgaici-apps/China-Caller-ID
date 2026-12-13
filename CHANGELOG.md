@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4 - Responsive live number tracking
+
+- Reduce dial-pad text-change scan debounce to 35 ms and scroll tracking debounce to 28 ms, with a separate 65 ms window-transition scan.
+- Cache on-device region lookups during the service lifetime to avoid repeating database work while scrolling through the same numbers.
+- Keep scanning restricted to supported phone and system call UI packages; no phone-number text is written to diagnostics or uploaded.
+
 ## 0.3.3 - System call-screen overlay compatibility
 
 - Render region labels with Android's accessibility-overlay window type so the enabled accessibility service can place labels above supported dialer and system call surfaces, including lock-screen and cover-display windows where Android exposes accessible number nodes.
