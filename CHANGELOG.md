@@ -1,3 +1,11 @@
+## 0.4.0
+
+- Fix repeated call-log entries: identical phone numbers in separate rows now receive independent region labels, even when the dialer reuses the same accessibility view ID.
+- Add regression tests for distinct row identities and stable identity across repeated scans.
+- Increase the per-scan label capacity to 40 visible anchors.
+- Refresh the app home screen with grouped cards, clearer feature hierarchy, and a dedicated device-status report.
+- Improve in-app updates: after download, hand the signed APK to Android Package Installer for its normal user confirmation flow; first-time installs may require enabling this app as an allowed installer.
+
 ## 0.3.9
 
 - Add an in-app background readiness and battery-optimization status section.
