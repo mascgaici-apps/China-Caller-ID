@@ -16,7 +16,19 @@ object PhoneNumberTextMatcher {
             .toList()
     }
 
-    /** A node must identify exactly one number to be used as a visual anchor. */
+    /** Return one mobile-prefix or fixed-line candidate for a precise visual anchor. */
+    fun extractSingleMainlandPhoneNumber(text: String?): String? {
+        if (text.isNullOrBlank()) return null
+        return tokenPattern.findAll(text)
+            .mapNotNull { match ->
+                PhoneNumberNormalizer.toMobileLookupPrefix(match.value)
+                    ?: PhoneNumberNormalizer.toLandlineLookupNumber(match.value)
+            }
+            .distinct()
+            .singleOrNull()
+    }
+
+    /** A node must identify exactly one mobile number to be used as a visual anchor. */
     fun extractSingleMainlandMobileNumber(text: String?): String? =
         extractMainlandMobileNumbers(text).singleOrNull()
 }
