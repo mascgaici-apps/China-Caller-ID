@@ -10,7 +10,7 @@
         android:supportsRtl="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <receiver
             android:name=".AppUpdateDownloadReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
