@@ -185,7 +185,7 @@ class MainActivity : Activity() {
     private fun explainAndOpenAccessibilitySettings() {
         AlertDialog.Builder(this)
             .setTitle("启用号码界面识别")
-            .setMessage("此服务仅在代码限定的三星/Android 电话拨号器、联系人和短信应用中，读取当前可见的号码文字及其屏幕位置，用于在本机查询归属地并显示标签。它不会读取其他应用的页面，不会上传屏幕内容或号码，也不会执行点击、拨号、接听、拒接或挂断操作。Android 要求你在无障碍设置中手动启用此服务。请仅在你理解并接受此权限用途后开启。")
+            .setMessage("此服务仅在代码限定的三星/Android 电话拨号器、联系人、短信和系统来电界面中，读取当前可见的号码文字及其屏幕位置，用于在本机查询归属地并显示标签。它不会读取其他应用的页面，不会上传屏幕内容或号码，也不会执行点击、拨号、接听、拒接或挂断操作。Android 要求你在无障碍设置中手动启用此服务。请仅在你理解并接受此权限用途后开启。")
             .setNegativeButton("暂不") { dialog, _ -> dialog.dismiss() }
             .setPositiveButton("打开无障碍设置") { _, _ ->
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
