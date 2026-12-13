@@ -30,7 +30,7 @@ class CallerRegionOverlayService : AccessibilityService() {
     private val generation = AtomicLong()
     private val overlays = linkedMapOf<String, View>()
     private var windowManager: WindowManager? = null
-    private var scanScheduled = false
+    private var scanRunnable: Runnable? = null
     private var lookupFuture: Future<*>? = null
     private var pendingEventAnchor: VisibleNumber? = null
     private var pendingEventPackage: String? = null
@@ -68,8 +68,11 @@ class CallerRegionOverlayService : AccessibilityService() {
 
         val packageName = event.packageName?.toString() ?: return
         if (packageName == packageNameSelf || packageName !in supportedDialerPackages) return
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
-            captureEventTextAnchor(event, packageName)
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_FOCUSED -> captureEventTextAnchor(event, packageName)
         }
         scheduleScan()
     }
@@ -87,12 +90,17 @@ class CallerRegionOverlayService : AccessibilityService() {
     }
 
     private fun scheduleScan() {
-        if (destroyed || scanScheduled) return
-        scanScheduled = true
-        mainHandler.postDelayed({
-            scanScheduled = false
+        if (destroyed) return
+        // Coalesce bursts of dial-pad edits into one fresh scan. Replacing the
+        // pending callback (rather than dropping events while a scan is queued)
+        // ensures the final typed/deleted digits are not lost between key taps.
+        scanRunnable?.let(mainHandler::removeCallbacks)
+        val task = Runnable {
+            scanRunnable = null
             if (!destroyed) scanActiveWindow()
-        }, SCAN_DELAY_MS)
+        }
+        scanRunnable = task
+        mainHandler.postDelayed(task, SCAN_DELAY_MS)
     }
 
     private fun scanActiveWindow() {
@@ -186,11 +194,18 @@ class CallerRegionOverlayService : AccessibilityService() {
                 !CallerRegionOverlayAnchorPolicy.isTextAnchor(source.className?.toString(), source.childCount)
             ) return
             val text = buildString {
-                source.text?.toString()?.let(::append)
-                source.contentDescription?.toString()?.let {
+                source.text?.toString()?.takeIf { it.isNotBlank() }?.let(::append)
+                source.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let {
                     if (isNotEmpty()) append(' ')
                     append(it)
                 }
+                // Some Samsung dial-pad builds publish the edited value on
+                // AccessibilityEvent.text while source.text is temporarily stale.
+                event.text.mapNotNull { it?.toString()?.takeIf(String::isNotBlank) }
+                    .forEach { value ->
+                        if (isNotEmpty() && !contains(value)) append(' ')
+                        if (!contains(value)) append(value)
+                    }
             }
             val number = PhoneNumberTextMatcher.extractSingleMainlandPhoneNumber(text) ?: return
             val bounds = Rect()
