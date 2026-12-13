@@ -51,23 +51,21 @@ class CallerRegionOverlayService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        val packageName = event.packageName?.toString()
         val isWindowTransition = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
             event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        if (packageName == null) {
-            if (isWindowTransition) clearOverlays()
+
+        // Window-transition event package names are not a reliable source of
+        // foreground ownership: our own TYPE_APPLICATION_OVERLAY can generate
+        // TYPE_WINDOWS_CHANGED events. Do not clear labels based on that event
+        // alone. Debounce a scan and let rootInActiveWindow.packageName decide
+        // whether the actual active content belongs to a supported phone app.
+        if (isWindowTransition) {
+            scheduleScan()
             return
         }
-        if (packageName == packageNameSelf) {
-            if (isWindowTransition) clearOverlays()
-            return
-        }
-        if (packageName !in supportedDialerPackages) {
-            // Ignore unrelated content changes, but clear stale labels as soon as
-            // Android reports a foreground-window or window-set transition.
-            if (isWindowTransition) clearOverlays()
-            return
-        }
+
+        val packageName = event.packageName?.toString() ?: return
+        if (packageName == packageNameSelf || packageName !in supportedDialerPackages) return
         scheduleScan()
     }
 
