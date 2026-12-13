@@ -76,8 +76,18 @@ class MainActivity : Activity() {
         }
         content.addView(overlayDisplaySwitch, matchWidth())
         content.addView(Button(this).apply {
-            text = "开启号码归属地悬浮窗权限"
-            setOnClickListener { requestOverlayPermission() }
+            text = "检查归属地显示服务"
+            setOnClickListener {
+                val enabled = isOverlayAccessibilityEnabled()
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("归属地显示服务")
+                    .setMessage(
+                        if (enabled) "号码界面识别服务已启用。当前版本使用 Android 无障碍专用悬浮层，不再依赖普通应用悬浮窗权限。"
+                        else "请先启用号码界面识别服务。当前版本使用 Android 无障碍专用悬浮层，不需要单独授予“显示在其他应用上层”权限。"
+                    )
+                    .setPositiveButton("知道了", null)
+                    .show()
+            }
         }, matchWidth())
         content.addView(Button(this).apply {
             text = "启用号码界面识别服务"
@@ -162,24 +172,6 @@ class MainActivity : Activity() {
                 com.chinacallerid.caller.OverlayDisplaySettings.setEnabled(this, checked)
             }
         }
-    }
-
-    private fun requestOverlayPermission() {
-        if (Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "悬浮窗权限已授权。", Toast.LENGTH_SHORT).show()
-            refreshReport()
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle("允许显示归属地标签")
-            .setMessage("需要允许 China Caller ID 显示在其他应用上层，才能把半透明归属地标签放在电话界面号码旁。标签不可点击、不拦截电话操作，关闭此权限即可停止显示。")
-            .setNegativeButton("暂不") { dialog, _ -> dialog.dismiss() }
-            .setPositiveButton("前往设置") { _, _ ->
-                startActivity(
-                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-                )
-            }
-            .show()
     }
 
     private fun explainAndOpenAccessibilitySettings() {
@@ -504,7 +496,7 @@ class MainActivity : Activity() {
         val phoneStateGranted = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
         appendLine("权限与功能状态")
         appendLine("电话状态诊断权限：${if (phoneStateGranted) "已授权" else "未授权"}")
-        appendLine("悬浮窗权限：${if (Settings.canDrawOverlays(this@MainActivity)) "已授权" else "未授权（无法显示归属地标签）"}")
+        appendLine("归属地显示层：Android 无障碍专用悬浮层（不依赖普通悬浮窗权限）")
         val overlayEnabled = isOverlayAccessibilityEnabled()
         appendLine("号码界面识别服务：${if (overlayEnabled) "已启用" else "未启用（需在无障碍设置中手动开启）"}")
         appendLine("后台运行：${if (overlayEnabled) "由 Android 无障碍服务托管；划掉应用任务不会主动停止" else "需先启用号码界面识别服务"}")
