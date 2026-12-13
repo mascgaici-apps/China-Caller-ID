@@ -211,9 +211,7 @@ class MainActivity : Activity() {
                 putExtra(Intent.EXTRA_SUBJECT, "China Caller ID 网络诊断")
                 putExtra(
                     Intent.EXTRA_TEXT,
-                    report.text.toString() + "
-
-" +
+                    report.text.toString() + "\n\n" +
                         com.chinacallerid.caller.CallerRegionOverlayDiagnostics.report(this@MainActivity)
                 )
             }
