@@ -333,7 +333,7 @@ class CallerRegionOverlayService : AccessibilityService() {
             ) return
             val identity = source.viewIdResourceName?.takeIf { it.isNotBlank() }
                 ?: source.className?.toString().orEmpty()
-            val key = stableOverlayKey(number, identity)
+            val key = stableOverlayKey(number, identity, bounds)
             pendingEventAnchor = VisibleNumber(number, key, Rect(bounds), identity, displayId)
             pendingEventPackage = packageName
         } finally {
@@ -426,7 +426,10 @@ class CallerRegionOverlayService : AccessibilityService() {
         }
     }
 
-    private fun stableOverlayKey(number: String, identity: String): String = "$number|$identity"
+    private fun stableOverlayKey(number: String, identity: String, bounds: Rect): String =
+        CallerRegionOverlayAnchorPolicy.stableOverlayKey(
+            number, identity, bounds.left, bounds.top, bounds.right, bounds.bottom
+        )
 
     private fun isPlausibleNumberAnchor(bounds: Rect, screenBounds: Rect): Boolean {
         if (screenBounds.width() <= 0 || screenBounds.height() <= 0) return false
@@ -717,7 +720,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         private const val TEXT_SCAN_DELAY_MS = 24L
         private const val SCROLL_SCAN_DELAY_MS = 16L
         private const val WINDOW_SCAN_DELAY_MS = 45L
-        private const val MAX_LABELS = 20
+        private const val MAX_LABELS = 40
         private const val MAX_TREE_DEPTH = 24
         private const val MAX_SCANNED_NODES = 4_000
         private const val MAX_ANCHOR_WIDTH_FRACTION = 0.82f
