@@ -7,7 +7,7 @@ class PhoneNumberTextMatcherTest {
     @Test
     fun extractsPlainAndFormattedMainlandMobileNumbers() {
         assertEquals(
-            listOf("13800138000", "13900139000"),
+            listOf("1380013", "1390013"),
             PhoneNumberTextMatcher.extractMainlandMobileNumbers(
                 "来电：13800138000；备用号码 +86 139-0013-9000"
             )
@@ -27,7 +27,7 @@ class PhoneNumberTextMatcherTest {
     @Test
     fun returnsOneUnambiguousNumberForAnAccessibilityNode() {
         assertEquals(
-            "13800138000",
+            "1380013",
             PhoneNumberTextMatcher.extractSingleMainlandMobileNumber("来电：+86 138-0013-8000")
         )
     }
@@ -53,9 +53,9 @@ class PhoneNumberTextMatcherTest {
     }
 
     @Test
-    fun ignoresShortCodesAndPartialNumbers() {
+    fun resolvesMobilePrefixAfterSevenDigitsButIgnoresShortCodes() {
         assertEquals(
-            emptyList<String>(),
+            listOf("1380013"),
             PhoneNumberTextMatcher.extractMainlandMobileNumbers("10086 / 1380013")
         )
     }
