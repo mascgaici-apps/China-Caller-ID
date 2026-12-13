@@ -183,7 +183,7 @@ class CallerRegionOverlayService : AccessibilityService() {
                 val eventPackage = pendingEventPackage
                 val eventAnchor = pendingEventAnchor
                 if (eventPackage == activePackage && eventAnchor != null) {
-                    addCandidate(eventAnchor.number, eventAnchor.bounds, candidates)
+                    addCandidate(eventAnchor.number, eventAnchor.bounds, candidates, eventAnchor.identity)
                     pendingEventPackage = null
                     pendingEventAnchor = null
                 }
@@ -279,8 +279,10 @@ class CallerRegionOverlayService : AccessibilityService() {
             if (bounds.isEmpty || !bounds.intersect(screenBounds) ||
                 !isPlausibleNumberAnchor(bounds, screenBounds)
             ) return
-            val key = "$number:${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
-            pendingEventAnchor = VisibleNumber(number, key, Rect(bounds))
+            val identity = source.viewIdResourceName?.takeIf { it.isNotBlank() }
+                ?: source.className?.toString().orEmpty()
+            val key = stableOverlayKey(number, identity)
+            pendingEventAnchor = VisibleNumber(number, key, Rect(bounds), identity)
             pendingEventPackage = packageName
         } finally {
             @Suppress("DEPRECATION")
@@ -351,7 +353,11 @@ class CallerRegionOverlayService : AccessibilityService() {
                     // Very large row/container bounds are not reliable text anchors:
                     // skip them and let a more precise child text node win instead.
                     PhoneNumberTextMatcher.extractSingleMainlandPhoneNumber(text)?.let { number ->
-                        if (output.size < MAX_LABELS) addCandidate(number, visibleBounds, output)
+                        if (output.size < MAX_LABELS) {
+                            val identity = node.viewIdResourceName?.takeIf { it.isNotBlank() }
+                                ?: node.className?.toString().orEmpty()
+                            addCandidate(number, visibleBounds, output, identity)
+                        }
                     }
                 }
             }
@@ -367,6 +373,8 @@ class CallerRegionOverlayService : AccessibilityService() {
         }
     }
 
+    private fun stableOverlayKey(number: String, identity: String): String = "$number|$identity"
+
     private fun isPlausibleNumberAnchor(bounds: Rect, screenBounds: Rect): Boolean {
         if (screenBounds.width() <= 0 || screenBounds.height() <= 0) return false
         // A phone-number TextView should occupy a local part of the screen. Full-row
@@ -379,10 +387,11 @@ class CallerRegionOverlayService : AccessibilityService() {
     private fun addCandidate(
         number: String,
         bounds: Rect,
-        output: MutableList<VisibleNumber>
+        output: MutableList<VisibleNumber>,
+        identity: String
     ) {
         val overlappingIndex = output.indexOfFirst { existing ->
-            existing.number == number && Rect.intersects(existing.bounds, bounds)
+            existing.number == number && existing.identity == identity && Rect.intersects(existing.bounds, bounds)
         }
         if (overlappingIndex >= 0) {
             val existing = output[overlappingIndex]
@@ -391,8 +400,16 @@ class CallerRegionOverlayService : AccessibilityService() {
             if (newArea >= oldArea) return
             output.removeAt(overlappingIndex)
         }
-        val key = "$number:${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
-        output += VisibleNumber(number, key, Rect(bounds))
+        val key = stableOverlayKey(number, identity)
+        val existingIndex = output.indexOfFirst { it.key == key }
+        if (existingIndex >= 0) {
+            val existing = output[existingIndex]
+            val newArea = bounds.width().toLong() * bounds.height().toLong()
+            val oldArea = existing.bounds.width().toLong() * existing.bounds.height().toLong()
+            if (newArea >= oldArea) return
+            output.removeAt(existingIndex)
+        }
+        output += VisibleNumber(number, key, Rect(bounds), identity)
     }
 
     private fun renderResults(
@@ -547,7 +564,7 @@ class CallerRegionOverlayService : AccessibilityService() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    private data class VisibleNumber(val number: String, val key: String, val bounds: Rect)
+    private data class VisibleNumber(val number: String, val key: String, val bounds: Rect, val identity: String)
     private data class OverlayResult(val key: String, val bounds: Rect, val label: String)
 
     companion object {
