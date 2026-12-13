@@ -45,7 +45,7 @@ class CallerRegionOverlayPlacementTest {
     fun hidesLabelWhenItCannotFitWithoutOverlappingTheNumber() {
         assertNull(
             CallerRegionOverlayPlacement.calculate(
-                numberLeft = 20, numberTop = 45, numberRight = 90, numberBottom = 65,
+                numberLeft = 20, numberTop = 35, numberRight = 90, numberBottom = 65,
                 screenWidth = 120, screenHeight = 100,
                 labelWidth = 110, labelHeight = 40, horizontalGap = 6, verticalGap = 2
             )
