@@ -31,14 +31,13 @@ class AppUpdateDownloadReceiver : BroadcastReceiver() {
                     ?: throw IllegalStateException("系统下载服务不可用")
                 val query = manager.query(DownloadManager.Query().setFilterById(downloadId))
                     ?: throw IllegalStateException("无法读取下载任务")
-                val downloadedUri: Uri
-                query.use { cursor ->
+                val downloadedUri = query.use { cursor ->
                     if (!cursor.moveToFirst()) throw IllegalStateException("下载任务不存在")
                     val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
                     if (statusIndex < 0 || cursor.getInt(statusIndex) != DownloadManager.STATUS_SUCCESSFUL) {
                         throw IllegalStateException("更新包下载未成功")
                     }
-                    downloadedUri = manager.getUriForDownloadedFile(downloadId)
+                    manager.getUriForDownloadedFile(downloadId)
                         ?: throw IllegalStateException("找不到已下载的 APK 文件")
                 }
                 installDownloadedApk(context, downloadedUri)
@@ -70,8 +69,9 @@ class AppUpdateDownloadReceiver : BroadcastReceiver() {
                     }
                 }
                 val callback = Intent(context, AppUpdateInstallStatusReceiver::class.java)
-                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                val mutabilityFlag =
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or mutabilityFlag
                 val pendingIntent = PendingIntent.getBroadcast(context, sessionId, callback, flags)
                 session.commit(pendingIntent.intentSender)
             }
