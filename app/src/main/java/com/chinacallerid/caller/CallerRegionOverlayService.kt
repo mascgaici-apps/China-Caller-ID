@@ -167,7 +167,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         depth: Int,
         screenBounds: Rect
     ) {
-        if (depth > MAX_TREE_DEPTH || output.size >= MAX_LABELS) return
+        if (depth > MAX_TREE_DEPTH) return
         // Ignore accessibility nodes that are hidden or positioned outside the
         // currently usable display. Some dialers keep recycled/off-screen rows
         // in their accessibility tree during fast scrolling.
@@ -224,7 +224,6 @@ class CallerRegionOverlayService : AccessibilityService() {
             }
         }
         for (index in 0 until node.childCount) {
-            if (output.size >= MAX_LABELS) break
             val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
             try {
                 collectVisibleNumbers(child, output, interactiveObstacles, depth + 1, screenBounds)
