@@ -138,41 +138,55 @@ class CallerRegionOverlayService : AccessibilityService() {
             clearOverlays()
             return
         }
-        val root = rootInActiveWindow ?: run {
+
+        // Incoming-call UI, lock-screen call UI and the folded cover display may
+        // expose separate accessibility windows. Looking only at
+        // rootInActiveWindow misses valid call windows whenever SystemUI or another
+        // top-level window owns focus. Inspect only explicitly supported phone
+        // packages across interactive windows; never traverse arbitrary apps.
+        val roots = runCatching {
+            windows.mapNotNull { window -> runCatching { window.root }.getOrNull() }
+        }.getOrDefault(mutableListOf()).toMutableList()
+        if (roots.isEmpty()) {
+            rootInActiveWindow?.let(roots::add)
+        }
+        if (roots.isEmpty()) {
             clearOverlays()
             return
         }
-        val activePackage = root.packageName?.toString()
-        if (activePackage !in supportedDialerPackages) {
-            @Suppress("DEPRECATION")
-            root.recycle()
-            clearOverlays()
-            return
-        }
+
         val candidates = ArrayList<VisibleNumber>(MAX_LABELS)
         val interactiveObstacles = ArrayList<Rect>()
         val screenBounds = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
         try {
-            collectVisibleNumbers(root, candidates, interactiveObstacles, 0, screenBounds, intArrayOf(0))
-            val eventPackage = pendingEventPackage
-            val eventAnchor = pendingEventAnchor
-            pendingEventPackage = null
-            pendingEventAnchor = null
-            if (eventPackage == activePackage && eventAnchor != null) {
-                addCandidate(eventAnchor.number, eventAnchor.bounds, candidates)
+            roots.forEach { root ->
+                try {
+                    val activePackage = root.packageName?.toString()
+                    if (activePackage !in supportedDialerPackages) return@forEach
+                    collectVisibleNumbers(root, candidates, interactiveObstacles, 0, screenBounds, intArrayOf(0))
+                    val eventPackage = pendingEventPackage
+                    val eventAnchor = pendingEventAnchor
+                    if (eventPackage == activePackage && eventAnchor != null) {
+                        addCandidate(eventAnchor.number, eventAnchor.bounds, candidates)
+                        pendingEventPackage = null
+                        pendingEventAnchor = null
+                    }
+                } finally {
+                    @Suppress("DEPRECATION")
+                    root.recycle()
+                }
             }
-        } finally {
-            @Suppress("DEPRECATION")
-            root.recycle()
+        } catch (_: RuntimeException) {
+            // Vendor accessibility windows can disappear between enumeration and
+            // traversal during call-screen transitions. Keep any other valid roots.
         }
         if (candidates.isEmpty()) {
             clearOverlays()
             return
         }
+
         // Remove labels whose exact number-and-bounds anchor is no longer in
-        // the visible tree before starting database work. This prevents a label
-        // from the previous call-log viewport lingering beside a different row
-        // while the next batch is being resolved.
+        // any supported visible phone window before starting database work.
         val visibleKeys = candidates.mapTo(HashSet(candidates.size)) { it.key }
         val manager = windowManager
         overlays.keys.filter { it !in visibleKeys }.toList().forEach { key ->
@@ -180,18 +194,12 @@ class CallerRegionOverlayService : AccessibilityService() {
                 if (manager != null) runCatching { manager.removeView(view) }
             }
         }
-        // A newer viewport makes any pending lookup obsolete. Cancel it before
-        // submitting the next batch so fast list scrolling cannot build a queue
-        // of database work for rows that are no longer visible.
         lookupFuture?.cancel(true)
         val requestGeneration = generation.incrementAndGet()
         lookupFuture = runCatching {
             lookupExecutor.submit {
                 val results = ArrayList<OverlayResult>(candidates.size)
                 for (item in candidates) {
-                    // Future.cancel(true) interrupts this worker. Check between
-                    // database lookups so a fast scroll abandons the obsolete
-                    // viewport promptly instead of finishing its entire batch.
                     if (Thread.currentThread().isInterrupted || destroyed) return@submit
                     val label = runCatching {
                         val mobileRegion = CallerRegionDatabase.getInstance(applicationContext).lookup(item.number)
@@ -547,7 +555,12 @@ class CallerRegionOverlayService : AccessibilityService() {
             "com.google.android.contacts",
             "com.android.contacts",
             "com.samsung.android.messaging",
-            "com.google.android.apps.messaging"
+            "com.google.android.apps.messaging",
+            // Samsung/Android lock-screen and incoming-call surfaces are hosted
+            // by SystemUI on some firmware builds. Traversal remains restricted
+            // to visible phone-number text nodes and the package allowlist.
+            "com.android.systemui",
+            "com.samsung.android.systemui"
         )
         private val PHONE_PATTERN = Regex("""(?:\+?86[ -]?)?1[3-9](?:[ -]?\d){9}""")
     }
