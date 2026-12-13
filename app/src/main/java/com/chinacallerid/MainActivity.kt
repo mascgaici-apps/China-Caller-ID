@@ -37,6 +37,7 @@ import com.chinacallerid.diagnostics.DisplayInfoCallbackPolicy
 
 class MainActivity : Activity() {
     private lateinit var report: TextView
+    private lateinit var overlayDisplaySwitch: Switch
     private var telephonyCallback: Any? = null
     private var isStarted = false
     private var callbackTelephonyManager: TelephonyManager? = null
@@ -65,14 +66,15 @@ class MainActivity : Activity() {
             textSize = 15f
             setPadding(0, 8, 0, 20)
         })
-        content.addView(Switch(this).apply {
+        overlayDisplaySwitch = Switch(this).apply {
             text = "号码归属地悬浮显示"
             textSize = 16f
             isChecked = com.chinacallerid.caller.OverlayDisplaySettings.isEnabled(this@MainActivity)
             setOnCheckedChangeListener { _, enabled ->
                 com.chinacallerid.caller.OverlayDisplaySettings.setEnabled(this@MainActivity, enabled)
             }
-        }, matchWidth())
+        }
+        content.addView(overlayDisplaySwitch, matchWidth())
         content.addView(Button(this).apply {
             text = "开启号码归属地悬浮窗权限"
             setOnClickListener { requestOverlayPermission() }
@@ -132,6 +134,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        syncOverlayDisplaySwitch()
         isStarted = true
         registerSubscriptionsChangedListener()
         registerDefaultDataSubscriptionReceiver()
@@ -145,6 +148,20 @@ class MainActivity : Activity() {
         unregisterSubscriptionsChangedListener()
         stopDisplayInfoListener()
         super.onStop()
+    }
+
+    private fun syncOverlayDisplaySwitch() {
+        if (!::overlayDisplaySwitch.isInitialized) return
+        val enabled = com.chinacallerid.caller.OverlayDisplaySettings.isEnabled(this)
+        if (overlayDisplaySwitch.isChecked != enabled) {
+            // Refresh the UI from Quick Settings without writing the same
+            // preference back or emitting a redundant change broadcast.
+            overlayDisplaySwitch.setOnCheckedChangeListener(null)
+            overlayDisplaySwitch.isChecked = enabled
+            overlayDisplaySwitch.setOnCheckedChangeListener { _, checked ->
+                com.chinacallerid.caller.OverlayDisplaySettings.setEnabled(this, checked)
+            }
+        }
     }
 
     private fun requestOverlayPermission() {
