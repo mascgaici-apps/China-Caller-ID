@@ -15,6 +15,16 @@ object PhoneNumberNormalizer {
         return digits.takeIf { it.length in 7..11 && isMainlandMobile(it) }?.take(7)
     }
 
+    /** Normalize a domestic fixed-line number, including +86 / 0086 international form. */
+    fun toLandlineLookupNumber(raw: String?): String? {
+        val digits = normalizeDigits(raw) ?: return null
+        val hasChinaCountryCode = raw?.trim()?.let {
+            it.startsWith("+86") || it.startsWith("0086") || (it.startsWith("86") && it.length > 10)
+        } == true
+        val national = if (digits.startsWith("0")) digits else if (hasChinaCountryCode) "0$digits" else return null
+        return national.takeIf { it.length in 7..12 && it[0] == '0' }
+    }
+
     private fun normalizeDigits(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
         val value = raw.trim()
@@ -38,11 +48,11 @@ object PhoneNumberNormalizer {
         if (plusIndex >= 0) {
             // A leading plus denotes an international number. Never interpret +1…,
             // +44…, etc. as a mainland mobile merely because its tail looks similar.
-            if (!digits.startsWith("86") || digits.length !in 9..13) return null
+            if (!digits.startsWith("86") || digits.length !in 9..14) return null
             digits = digits.removePrefix("86")
         } else if (digits.startsWith("0086")) {
             digits = digits.removePrefix("0086")
-        } else if (digits.startsWith("86") && digits.length in 9..13) {
+        } else if (digits.startsWith("86") && digits.length in 9..14) {
             digits = digits.removePrefix("86")
         }
         return digits.takeIf { it.isNotEmpty() }
