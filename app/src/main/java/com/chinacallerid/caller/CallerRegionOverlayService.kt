@@ -164,27 +164,28 @@ class CallerRegionOverlayService : AccessibilityService() {
         val candidates = ArrayList<VisibleNumber>(MAX_LABELS)
         val interactiveObstacles = ArrayList<Rect>()
         val screenBounds = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
-        try {
-            roots.forEach { root ->
-                try {
-                    val activePackage = root.packageName?.toString()
-                    if (activePackage !in supportedDialerPackages) return@forEach
-                    collectVisibleNumbers(root, candidates, interactiveObstacles, 0, screenBounds, intArrayOf(0))
-                    val eventPackage = pendingEventPackage
-                    val eventAnchor = pendingEventAnchor
-                    if (eventPackage == activePackage && eventAnchor != null) {
-                        addCandidate(eventAnchor.number, eventAnchor.bounds, candidates)
-                        pendingEventPackage = null
-                        pendingEventAnchor = null
-                    }
-                } finally {
-                    @Suppress("DEPRECATION")
-                    root.recycle()
+        val scannedNodeCount = intArrayOf(0)
+        roots.forEach { root ->
+            try {
+                val activePackage = root.packageName?.toString()
+                if (activePackage !in supportedDialerPackages) return@forEach
+                collectVisibleNumbers(
+                    root, candidates, interactiveObstacles, 0, screenBounds, scannedNodeCount
+                )
+                val eventPackage = pendingEventPackage
+                val eventAnchor = pendingEventAnchor
+                if (eventPackage == activePackage && eventAnchor != null) {
+                    addCandidate(eventAnchor.number, eventAnchor.bounds, candidates)
+                    pendingEventPackage = null
+                    pendingEventAnchor = null
                 }
+            } catch (_: RuntimeException) {
+                // Vendor accessibility windows can disappear between enumeration
+                // and traversal during call-screen transitions. Keep other roots.
+            } finally {
+                @Suppress("DEPRECATION")
+                root.recycle()
             }
-        } catch (_: RuntimeException) {
-            // Vendor accessibility windows can disappear between enumeration and
-            // traversal during call-screen transitions. Keep any other valid roots.
         }
         if (candidates.isEmpty()) {
             clearOverlays()
