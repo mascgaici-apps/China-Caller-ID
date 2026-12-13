@@ -25,6 +25,21 @@ import java.util.concurrent.ConcurrentHashMap
  * Adds non-interactive, translucent region labels to phone-number nodes exposed by
  * supported dialer accessibility trees. All number matching and lookup stay on-device.
  */
+/** Runtime-only signal: distinguishes a user-enabled service from a service currently bound by Android. */
+object CallerRegionServiceRuntime {
+    @Volatile
+    var isConnected: Boolean = false
+        private set
+
+    fun markConnected() {
+        isConnected = true
+    }
+
+    fun markDisconnected() {
+        isConnected = false
+    }
+}
+
 class CallerRegionOverlayService : AccessibilityService() {
     private val mainHandler by lazy { android.os.Handler(mainLooper) }
     private val lookupExecutor = Executors.newSingleThreadExecutor { task ->
@@ -64,6 +79,7 @@ class CallerRegionOverlayService : AccessibilityService() {
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onServiceConnected() {
         super.onServiceConnected()
+        CallerRegionServiceRuntime.markConnected()
         displayManager.registerDisplayListener(displayListener, mainHandler)
         if (!displaySettingReceiverRegistered) {
             val filter = android.content.IntentFilter(OverlayDisplaySettings.ACTION_CHANGED)
@@ -128,7 +144,13 @@ class CallerRegionOverlayService : AccessibilityService() {
         clearOverlays()
     }
 
+    override fun onUnbind(intent: android.content.Intent): Boolean {
+        CallerRegionServiceRuntime.markDisconnected()
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
+        CallerRegionServiceRuntime.markDisconnected()
         destroyed = true
         if (displaySettingReceiverRegistered) {
             runCatching { unregisterReceiver(displaySettingReceiver) }
