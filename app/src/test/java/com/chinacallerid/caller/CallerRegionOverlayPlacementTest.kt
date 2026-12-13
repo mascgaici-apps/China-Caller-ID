@@ -82,6 +82,35 @@ class CallerRegionOverlayPlacementTest {
     }
 
     @Test
+    fun avoidsCoveringAnInteractiveCallControl() {
+        assertEquals(
+            CallerRegionOverlayPosition(20, 122),
+            CallerRegionOverlayPlacement.calculate(
+                numberLeft = 20, numberTop = 100, numberRight = 100, numberBottom = 120,
+                screenWidth = 300, screenHeight = 200,
+                labelWidth = 100, labelHeight = 20, horizontalGap = 6, verticalGap = 2,
+                obstacles = listOf(CallerRegionOverlayObstacle(105, 90, 230, 130))
+            )
+        )
+    }
+
+    @Test
+    fun hidesLabelWhenEveryCandidateWouldCoverAnInteractiveControl() {
+        assertNull(
+            CallerRegionOverlayPlacement.calculate(
+                numberLeft = 20, numberTop = 100, numberRight = 100, numberBottom = 120,
+                screenWidth = 300, screenHeight = 200,
+                labelWidth = 100, labelHeight = 20, horizontalGap = 6, verticalGap = 2,
+                obstacles = listOf(
+                    CallerRegionOverlayObstacle(105, 90, 230, 130),
+                    CallerRegionOverlayObstacle(0, 122, 130, 150),
+                    CallerRegionOverlayObstacle(0, 78, 130, 98)
+                )
+            )
+        )
+    }
+
+    @Test
     fun hidesLabelWhenItIsLargerThanTheScreen() {
         assertNull(
             CallerRegionOverlayPlacement.calculate(
