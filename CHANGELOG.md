@@ -1,3 +1,8 @@
+## 0.3.7
+
+- Make caller-region scanning and overlay rendering display-aware: retain each accessibility window's display ID and use a matching display/window context, WindowManager, bounds, and density.
+- Keep overlay identities and placement obstacles isolated per display, resolve dial-pad event anchors against their source window, and rebuild display hosts after display/configuration changes.
+
 ## 0.3.6
 
 - Add an in-app, privacy-safe overlay diagnostics report for accessibility events, supported windows, scanned nodes, number candidates, local lookup outcomes, and overlay placement/rendering.
