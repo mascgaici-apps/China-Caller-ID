@@ -143,11 +143,13 @@ class CallerRegionOverlayService : AccessibilityService() {
                     // database lookups so a fast scroll abandons the obsolete
                     // viewport promptly instead of finishing its entire batch.
                     if (Thread.currentThread().isInterrupted || destroyed) return@submit
-                    val region = runCatching {
-                        CallerRegionDatabase.getInstance(applicationContext).lookup(item.number)
+                    val label = runCatching {
+                        val mobileRegion = CallerRegionDatabase.getInstance(applicationContext).lookup(item.number)
+                        mobileRegion?.displayName()
+                            ?: LandlineAreaCodeLookup.lookup(applicationContext, item.number)
                     }.getOrNull() ?: continue
                     if (Thread.currentThread().isInterrupted || destroyed) return@submit
-                    results += OverlayResult(item.key, item.bounds, region.displayName())
+                    results += OverlayResult(item.key, item.bounds, label)
                 }
                 if (!Thread.currentThread().isInterrupted && !destroyed) {
                     mainHandler.post {
@@ -222,7 +224,7 @@ class CallerRegionOverlayService : AccessibilityService() {
                     // The node's bounds must identify one unambiguous number.
                     // Very large row/container bounds are not reliable text anchors:
                     // skip them and let a more precise child text node win instead.
-                    PhoneNumberTextMatcher.extractSingleMainlandMobileNumber(text)?.let { number ->
+                    PhoneNumberTextMatcher.extractSingleMainlandPhoneNumber(text)?.let { number ->
                         if (output.size < MAX_LABELS) addCandidate(number, visibleBounds, output)
                     }
                 }
