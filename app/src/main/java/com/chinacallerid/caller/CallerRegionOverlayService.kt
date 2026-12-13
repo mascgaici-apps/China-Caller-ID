@@ -93,14 +93,18 @@ class CallerRegionOverlayService : AccessibilityService() {
 
         val packageName = event.packageName?.toString() ?: return
         if (packageName == packageNameSelf || !CallerRegionOverlayWindowPolicy.isSupported(packageName)) return
+        val scanDelay = if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            SCROLL_SCAN_DELAY_MS
+        } else {
+            TEXT_SCAN_DELAY_MS
+        }
         when (event.eventType) {
-            AccessibilityEvent.TYPE_VIEW_SCROLLED -> scheduleScan(SCROLL_SCAN_DELAY_MS)
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_FOCUSED -> captureEventTextAnchor(event, packageName)
         }
-        scheduleScan(TEXT_SCAN_DELAY_MS)
+        scheduleScan(scanDelay)
     }
 
     override fun onInterrupt() {
