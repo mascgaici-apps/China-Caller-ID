@@ -1,7 +1,6 @@
 package com.chinacallerid.caller
 
 import android.content.Context
-import android.os.SystemClock
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
