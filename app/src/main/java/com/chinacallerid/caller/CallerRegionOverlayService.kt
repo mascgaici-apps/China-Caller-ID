@@ -147,8 +147,14 @@ class CallerRegionOverlayService : AccessibilityService() {
         val roots = runCatching {
             windows.mapNotNull { window -> runCatching { window.root }.getOrNull() }
         }.getOrDefault(mutableListOf()).toMutableList()
-        if (roots.isEmpty()) {
-            rootInActiveWindow?.let(roots::add)
+        // Keep the active root as a fallback even when the window list contains
+        // only an overlay or a vendor window whose root is temporarily unavailable.
+        rootInActiveWindow?.let { activeRoot ->
+            val activePackage = activeRoot.packageName?.toString()
+            if (activePackage in supportedDialerPackages) roots.add(activeRoot) else {
+                @Suppress("DEPRECATION")
+                activeRoot.recycle()
+            }
         }
         if (roots.isEmpty()) {
             clearOverlays()
