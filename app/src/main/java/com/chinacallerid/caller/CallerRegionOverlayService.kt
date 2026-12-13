@@ -444,6 +444,8 @@ class CallerRegionOverlayService : AccessibilityService() {
     }
 
     private fun clearOverlays() {
+        pendingEventAnchor = null
+        pendingEventPackage = null
         generation.incrementAndGet()
         lookupFuture?.cancel(true)
         lookupFuture = null
