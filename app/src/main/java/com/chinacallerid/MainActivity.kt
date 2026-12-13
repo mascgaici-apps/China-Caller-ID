@@ -26,6 +26,7 @@ import android.view.WindowInsets
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.chinacallerid.caller.CallerNotificationStatus
@@ -64,8 +65,16 @@ class MainActivity : Activity() {
             textSize = 15f
             setPadding(0, 8, 0, 20)
         })
+        content.addView(Switch(this).apply {
+            text = "号码归属地悬浮显示"
+            textSize = 16f
+            isChecked = com.chinacallerid.caller.OverlayDisplaySettings.isEnabled(this@MainActivity)
+            setOnCheckedChangeListener { _, enabled ->
+                com.chinacallerid.caller.OverlayDisplaySettings.setEnabled(this@MainActivity, enabled)
+            }
+        }, matchWidth())
         content.addView(Button(this).apply {
-            text = "开启号码归属地悬浮窗"
+            text = "开启号码归属地悬浮窗权限"
             setOnClickListener { requestOverlayPermission() }
         }, matchWidth())
         content.addView(Button(this).apply {
