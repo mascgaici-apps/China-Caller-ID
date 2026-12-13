@@ -78,6 +78,11 @@ class CallerRegionOverlayService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        val observedPackage = event.packageName?.toString()
+        CallerRegionOverlayDiagnostics.recordEvent(
+            this, event.eventType, observedPackage,
+            CallerRegionOverlayWindowPolicy.isSupported(observedPackage)
+        )
         val isWindowTransition = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
             event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
 
@@ -165,6 +170,7 @@ class CallerRegionOverlayService : AccessibilityService() {
             }
         }
         if (roots.isEmpty()) {
+            CallerRegionOverlayDiagnostics.recordScan(this, 0, 0, 0, 0)
             clearOverlays()
             return
         }
@@ -173,6 +179,9 @@ class CallerRegionOverlayService : AccessibilityService() {
         val interactiveObstacles = ArrayList<Rect>()
         val screenBounds = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
         val scannedNodeCount = intArrayOf(0)
+        val supportedWindowCount = roots.count { root ->
+            CallerRegionOverlayWindowPolicy.isSupported(root.packageName?.toString())
+        }
         roots.forEach { root ->
             try {
                 val activePackage = root.packageName?.toString()
@@ -195,6 +204,9 @@ class CallerRegionOverlayService : AccessibilityService() {
                 root.recycle()
             }
         }
+        CallerRegionOverlayDiagnostics.recordScan(
+            this, roots.size, supportedWindowCount, scannedNodeCount[0], candidates.size
+        )
         if (candidates.isEmpty()) {
             clearOverlays()
             return
@@ -222,7 +234,9 @@ class CallerRegionOverlayService : AccessibilityService() {
                             mobileRegion?.displayName()
                                 ?: LandlineAreaCodeLookup.lookup(applicationContext, number)
                         }.getOrNull()
-                    } ?: continue
+                    }
+                    CallerRegionOverlayDiagnostics.recordLookup(applicationContext, label != null)
+                    if (label == null) continue
                     if (Thread.currentThread().isInterrupted || destroyed) return@submit
                     results += OverlayResult(item.key, item.bounds, label)
                 }
@@ -465,6 +479,7 @@ class CallerRegionOverlayService : AccessibilityService() {
                 obstacles = obstacles
             )
             if (position == null) {
+                CallerRegionOverlayDiagnostics.recordOverlay(this, "placement_rejected")
                 // Never force a badge onto the number or a call control when
                 // the current viewport has no safe, non-overlapping placement.
                 overlays.remove(result.key)?.let { unsafeView ->
@@ -494,10 +509,14 @@ class CallerRegionOverlayService : AccessibilityService() {
                 }
                 runCatching { manager.addView(view, params) }
                     .onSuccess {
+                        CallerRegionOverlayDiagnostics.recordOverlay(this, "added")
                         overlays[result.key] = view
                         placedLabelObstacles += CallerRegionOverlayObstacle(
                             safeX, targetY, safeX + view.measuredWidth, targetY + view.measuredHeight
                         )
+                    }
+                    .onFailure {
+                        CallerRegionOverlayDiagnostics.recordOverlay(this, "add_failed")
                     }
             } else {
                 val params = view.layoutParams as? WindowManager.LayoutParams
@@ -508,7 +527,10 @@ class CallerRegionOverlayService : AccessibilityService() {
                     // TYPE_WINDOWS_CHANGED events back into the scan scheduler.
                     params.x = safeX
                     params.y = targetY
-                    runCatching { manager.updateViewLayout(view, params) }.isSuccess
+                    runCatching { manager.updateViewLayout(view, params) }
+                        .onSuccess { CallerRegionOverlayDiagnostics.recordOverlay(this, "updated") }
+                        .onFailure { CallerRegionOverlayDiagnostics.recordOverlay(this, "update_failed") }
+                        .isSuccess
                 } else {
                     true
                 }
