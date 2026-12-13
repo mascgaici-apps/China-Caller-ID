@@ -17,6 +17,7 @@ import android.widget.TextView
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Adds non-interactive, translucent region labels to phone-number nodes exposed by
@@ -28,6 +29,9 @@ class CallerRegionOverlayService : AccessibilityService() {
         Thread(task, "caller-region-overlay").apply { isDaemon = true }
     }
     private val generation = AtomicLong()
+    // Region lookup is local and deterministic; memoizing it keeps repeated scroll
+    // frames from waiting behind identical database queries.
+    private val regionLabelCache = ConcurrentHashMap<String, String?>()
     private val overlays = linkedMapOf<String, View>()
     private var windowManager: WindowManager? = null
     private var scanRunnable: Runnable? = null
@@ -83,19 +87,20 @@ class CallerRegionOverlayService : AccessibilityService() {
         // alone. Debounce a scan and let rootInActiveWindow.packageName decide
         // whether the actual active content belongs to a supported phone app.
         if (isWindowTransition) {
-            scheduleScan()
+            scheduleScan(WINDOW_SCAN_DELAY_MS)
             return
         }
 
         val packageName = event.packageName?.toString() ?: return
         if (packageName == packageNameSelf || !CallerRegionOverlayWindowPolicy.isSupported(packageName)) return
         when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> scheduleScan(SCROLL_SCAN_DELAY_MS)
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_FOCUSED -> captureEventTextAnchor(event, packageName)
         }
-        scheduleScan()
+        scheduleScan(TEXT_SCAN_DELAY_MS)
     }
 
     override fun onInterrupt() {
@@ -114,7 +119,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun scheduleScan() {
+    private fun scheduleScan(delayMs: Long = SCAN_DELAY_MS) {
         if (destroyed) return
         if (!OverlayDisplaySettings.isEnabled(this)) {
             clearOverlays()
@@ -129,7 +134,7 @@ class CallerRegionOverlayService : AccessibilityService() {
             if (!destroyed) scanActiveWindow()
         }
         scanRunnable = task
-        mainHandler.postDelayed(task, SCAN_DELAY_MS)
+        mainHandler.postDelayed(task, delayMs)
     }
 
     private fun scanActiveWindow() {
@@ -207,11 +212,13 @@ class CallerRegionOverlayService : AccessibilityService() {
                 val results = ArrayList<OverlayResult>(candidates.size)
                 for (item in candidates) {
                     if (Thread.currentThread().isInterrupted || destroyed) return@submit
-                    val label = runCatching {
-                        val mobileRegion = CallerRegionDatabase.getInstance(applicationContext).lookup(item.number)
-                        mobileRegion?.displayName()
-                            ?: LandlineAreaCodeLookup.lookup(applicationContext, item.number)
-                    }.getOrNull() ?: continue
+                    val label = regionLabelCache.computeIfAbsent(item.number) { number ->
+                        runCatching {
+                            val mobileRegion = CallerRegionDatabase.getInstance(applicationContext).lookup(number)
+                            mobileRegion?.displayName()
+                                ?: LandlineAreaCodeLookup.lookup(applicationContext, number)
+                        }.getOrNull()
+                    } ?: continue
                     if (Thread.currentThread().isInterrupted || destroyed) return@submit
                     results += OverlayResult(item.key, item.bounds, label)
                 }
@@ -541,7 +548,12 @@ class CallerRegionOverlayService : AccessibilityService() {
 
     companion object {
         private const val packageNameSelf = "com.chinacallerid"
-        private const val SCAN_DELAY_MS = 180L
+        // Keep number tracking responsive while coalescing the event bursts emitted
+        // by Samsung dial-pad edits and fast list scrolling.
+        private const val SCAN_DELAY_MS = 55L
+        private const val TEXT_SCAN_DELAY_MS = 35L
+        private const val SCROLL_SCAN_DELAY_MS = 28L
+        private const val WINDOW_SCAN_DELAY_MS = 65L
         private const val MAX_LABELS = 20
         private const val MAX_TREE_DEPTH = 24
         private const val MAX_SCANNED_NODES = 4_000
