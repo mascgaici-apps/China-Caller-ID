@@ -285,6 +285,14 @@ class CallerRegionOverlayService : AccessibilityService() {
                     horizontalGap = dp(6),
                     verticalGap = dp(2)
                 )
+                if (position == null) {
+                    // Never force a badge onto the number or a call control when
+                    // the current viewport has no safe, non-overlapping placement.
+                    overlays.remove(result.key)?.let { unsafeView ->
+                        runCatching { manager.removeView(unsafeView) }
+                    }
+                    return@forEach
+                }
                 val targetX = position.x
                 val targetY = position.y
                 val params = view.layoutParams as? WindowManager.LayoutParams
