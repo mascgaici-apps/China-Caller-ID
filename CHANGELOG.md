@@ -1,3 +1,10 @@
+## 0.3.9
+
+- Add an in-app background readiness and battery-optimization status section.
+- Explain that Android automatically rebinds an enabled accessibility service after reboot; avoid adding a redundant always-running foreground process or periodic wake loop.
+- Add a shortcut to Android battery-optimization settings so users can review system restrictions that may affect background recovery.
+- Keep idle behavior event-driven: no periodic polling, persistent phone-number storage, or additional background wakeups.
+
 ## 0.3.8
 
 - Enumerate accessibility windows across all logical displays on Android 13+ using getWindowsOnAllDisplays(), instead of relying on getWindows() which is scoped to the service display; this targets Samsung foldable cover-display call windows.
