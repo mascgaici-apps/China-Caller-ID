@@ -1,3 +1,9 @@
+## 0.3.6
+
+- Add an in-app, privacy-safe overlay diagnostics report for accessibility events, supported windows, scanned nodes, number candidates, local lookup outcomes, and overlay placement/rendering.
+- Diagnostics store aggregate counters and package/event metadata only; phone numbers, contact names, and screen text are never persisted or exported.
+- Add share/reset controls so real-device failures can be diagnosed without exposing dialed or incoming numbers.
+
 # Changelog
 
 ## 0.3.5 - Stable overlay tracking anchors
