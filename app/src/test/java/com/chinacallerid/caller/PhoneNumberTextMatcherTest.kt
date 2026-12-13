@@ -15,6 +15,14 @@ class PhoneNumberTextMatcherTest {
     }
 
     @Test
+    fun extractsOneFixedLineNumberForTheDialerOverlay() {
+        assertEquals(
+            "01012345678",
+            PhoneNumberTextMatcher.extractSingleMainlandPhoneNumber("座机：010-1234-5678")
+        )
+    }
+
+    @Test
     fun refusesToAnchorSeveralNumbersToOneAccessibilityNode() {
         assertEquals(
             null,
