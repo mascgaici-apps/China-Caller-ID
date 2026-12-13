@@ -89,7 +89,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         }
 
         val packageName = event.packageName?.toString() ?: return
-        if (packageName == packageNameSelf || packageName !in supportedDialerPackages) return
+        if (packageName == packageNameSelf || !CallerRegionOverlayWindowPolicy.isSupported(packageName)) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED,
@@ -151,7 +151,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         // only an overlay or a vendor window whose root is temporarily unavailable.
         rootInActiveWindow?.let { activeRoot ->
             val activePackage = activeRoot.packageName?.toString()
-            if (activePackage in supportedDialerPackages) roots.add(activeRoot) else {
+            if (CallerRegionOverlayWindowPolicy.isSupported(activePackage)) roots.add(activeRoot) else {
                 @Suppress("DEPRECATION")
                 activeRoot.recycle()
             }
@@ -168,7 +168,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         roots.forEach { root ->
             try {
                 val activePackage = root.packageName?.toString()
-                if (activePackage !in supportedDialerPackages) return@forEach
+                if (!CallerRegionOverlayWindowPolicy.isSupported(activePackage)) return@forEach
                 collectVisibleNumbers(
                     root, candidates, interactiveObstacles, 0, screenBounds, scannedNodeCount
                 )
@@ -550,25 +550,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         private const val MAX_ANCHOR_HEIGHT_FRACTION = 0.22f
         private const val MAX_CONTROL_WIDTH_FRACTION = 0.50f
         private const val MAX_CONTROL_HEIGHT_FRACTION = 0.25f
-        private val supportedDialerPackages = setOf(
-            "com.samsung.android.dialer",
-            "com.samsung.android.incallui",
-            "com.samsung.android.app.telephonyui",
-            "com.android.dialer",
-            "com.android.incallui",
-            "com.android.phone",
-            "com.samsung.android.contacts",
-            "com.samsung.android.app.contacts",
-            "com.google.android.contacts",
-            "com.android.contacts",
-            "com.samsung.android.messaging",
-            "com.google.android.apps.messaging",
-            // Samsung/Android lock-screen and incoming-call surfaces are hosted
-            // by SystemUI on some firmware builds. Traversal remains restricted
-            // to visible phone-number text nodes and the package allowlist.
-            "com.android.systemui",
-            "com.samsung.android.systemui"
-        )
+
         private val PHONE_PATTERN = Regex("""(?:\+?86[ -]?)?1[3-9](?:[ -]?\d){9}""")
     }
 }
