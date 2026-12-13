@@ -22,6 +22,13 @@ class PhoneNumberNormalizerTest {
         assertNull(PhoneNumberNormalizer.toMobileLookupPrefix("+1 3800138"))
     }
 
+    @Test fun normalizesDomesticAndInternationalFixedLineNumbers() {
+        assertEquals("01012345678", PhoneNumberNormalizer.toLandlineLookupNumber("010-1234-5678"))
+        assertEquals("03111234567", PhoneNumberNormalizer.toLandlineLookupNumber("+86 311 123 4567"))
+        assertNull(PhoneNumberNormalizer.toLandlineLookupNumber("13800138000"))
+        assertNull(PhoneNumberNormalizer.toLandlineLookupNumber("+1 212 555 1234"))
+    }
+
     @Test fun acceptsOnlyMainlandMobileLength() {
         assertNull(PhoneNumberNormalizer.toNationalNumber("01012345678"))
         assertNull(PhoneNumberNormalizer.toNationalNumber("1380013"))
