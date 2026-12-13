@@ -1,6 +1,7 @@
 package com.chinacallerid.caller
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CallerRegionOverlayPlacementTest {
@@ -41,9 +42,19 @@ class CallerRegionOverlayPlacementTest {
     }
 
     @Test
-    fun clampsLabelAtBothScreenEdges() {
-        assertEquals(
-            CallerRegionOverlayPosition(0, 0),
+    fun hidesLabelWhenItCannotFitWithoutOverlappingTheNumber() {
+        assertNull(
+            CallerRegionOverlayPlacement.calculate(
+                numberLeft = 20, numberTop = 45, numberRight = 90, numberBottom = 65,
+                screenWidth = 120, screenHeight = 100,
+                labelWidth = 110, labelHeight = 40, horizontalGap = 6, verticalGap = 2
+            )
+        )
+    }
+
+    @Test
+    fun hidesLabelWhenItIsLargerThanTheScreen() {
+        assertNull(
             CallerRegionOverlayPlacement.calculate(
                 numberLeft = -12, numberTop = -8, numberRight = 30, numberBottom = 0,
                 screenWidth = 100, screenHeight = 150,
