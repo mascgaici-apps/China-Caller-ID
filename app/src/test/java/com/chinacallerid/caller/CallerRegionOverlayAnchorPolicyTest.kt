@@ -28,7 +28,9 @@ class CallerRegionOverlayAnchorPolicyTest {
     @Test
     fun recognizesCustomFocusableClickableControls() {
         assertTrue(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.view.View", true, true))
-        assertFalse(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.view.View", true, false))
+        // Samsung/vendor call controls may be clickable without exposing focusability.
+        assertTrue(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.view.View", true, false))
+        assertFalse(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.view.View", false, true))
         assertFalse(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.view.ViewGroup", false, false))
     }
 
