@@ -289,9 +289,15 @@ class CallerRegionOverlayService : AccessibilityService() {
                 val targetY = position.y
                 val params = view.layoutParams as? WindowManager.LayoutParams
                 if (params != null) {
-                    params.x = targetX.coerceAtLeast(0)
-                    params.y = targetY
-                    runCatching { manager.updateViewLayout(view, params) }
+                    val safeX = targetX.coerceAtLeast(0)
+                    // Updating an unchanged overlay window is unnecessary and can
+                    // generate more TYPE_WINDOWS_CHANGED accessibility events on
+                    // some Android builds. Avoid feeding our own scan loop.
+                    if (params.x != safeX || params.y != targetY) {
+                        params.x = safeX
+                        params.y = targetY
+                        runCatching { manager.updateViewLayout(view, params) }
+                    }
                 }
             }
         }
