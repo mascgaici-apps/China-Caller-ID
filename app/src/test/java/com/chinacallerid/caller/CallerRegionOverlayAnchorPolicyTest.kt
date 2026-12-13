@@ -19,6 +19,28 @@ class CallerRegionOverlayAnchorPolicyTest {
     }
 
     @Test
+    fun repeatedCallsWithSameNumberAndViewIdHaveDistinctOverlayKeys() {
+        val first = CallerRegionOverlayAnchorPolicy.stableOverlayKey(
+            "13800138000", "com.samsung.dialer:id/phone_number", 20, 120, 260, 160
+        )
+        val second = CallerRegionOverlayAnchorPolicy.stableOverlayKey(
+            "13800138000", "com.samsung.dialer:id/phone_number", 20, 180, 260, 220
+        )
+        assertTrue(first != second)
+    }
+
+    @Test
+    fun sameCallRowProducesStableOverlayKeyAcrossRepeatedScans() {
+        val first = CallerRegionOverlayAnchorPolicy.stableOverlayKey(
+            "13800138000", "phone_number", 20, 120, 260, 160
+        )
+        val second = CallerRegionOverlayAnchorPolicy.stableOverlayKey(
+            "13800138000", "phone_number", 20, 120, 260, 160
+        )
+        assertTrue(first == second)
+    }
+
+    @Test
     fun recognizesStandardInteractiveControlsAsProtectedAreas() {
         assertTrue(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.widget.Button", false, false))
         assertTrue(CallerRegionOverlayAnchorPolicy.isInteractiveObstacle("android.widget.ImageButton", false, false))
