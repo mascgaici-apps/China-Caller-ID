@@ -171,14 +171,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         // rootInActiveWindow misses valid call windows whenever SystemUI or another
         // top-level window owns focus. Inspect only explicitly supported phone
         // packages across interactive windows; never traverse arbitrary apps.
-        val roots = runCatching {
-            windows.mapNotNull { window ->
-                runCatching { window.root }.getOrNull()?.let { root ->
-                    RootEntry(root, if (android.os.Build.VERSION.SDK_INT >= 30) window.displayId
-                    else android.view.Display.DEFAULT_DISPLAY)
-                }
-            }
-        }.getOrDefault(mutableListOf()).toMutableList()
+        val roots = accessibilityRoots()
         rootInActiveWindow?.let { activeRoot ->
             val activePackage = activeRoot.packageName?.toString()
             if (CallerRegionOverlayWindowPolicy.isSupported(activePackage)) {
@@ -626,7 +619,53 @@ class CallerRegionOverlayService : AccessibilityService() {
         }.getOrNull()
     }
 
+    /**
+     * getWindows() is scoped to the service's current display. Foldable cover
+     * displays are separate logical displays on some Samsung builds, so querying
+     * only that list silently misses the entire incoming-call window tree.
+     * API 33 added getWindowsOnAllDisplays(); use it whenever available.
+     */
+    private fun accessibilityRoots(): MutableList<RootEntry> {
+        val result = mutableListOf<RootEntry>()
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                val allDisplays = getWindowsOnAllDisplays()
+                for (displayIndex in 0 until allDisplays.size()) {
+                    val displayId = allDisplays.keyAt(displayIndex)
+                    val displayWindows = allDisplays.valueAt(displayIndex) ?: continue
+                    displayWindows.forEach { window ->
+                        runCatching { window.root }.getOrNull()?.let { root ->
+                            result += RootEntry(root, displayId)
+                        }
+                    }
+                }
+            } else {
+                windows.forEach { window ->
+                    runCatching { window.root }.getOrNull()?.let { root ->
+                        result += RootEntry(
+                            root,
+                            if (android.os.Build.VERSION.SDK_INT >= 30) window.displayId
+                            else android.view.Display.DEFAULT_DISPLAY
+                        )
+                    }
+                }
+            }
+        }
+        return result
+    }
+
     private fun displayIdForWindow(windowId: Int): Int {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            runCatching {
+                val allDisplays = getWindowsOnAllDisplays()
+                for (displayIndex in 0 until allDisplays.size()) {
+                    val displayId = allDisplays.keyAt(displayIndex)
+                    if (allDisplays.valueAt(displayIndex)?.any { it.id == windowId } == true) {
+                        return displayId
+                    }
+                }
+            }
+        }
         if (android.os.Build.VERSION.SDK_INT < 30) return android.view.Display.DEFAULT_DISPLAY
         return windows.firstOrNull { it.id == windowId }?.displayId ?: android.view.Display.DEFAULT_DISPLAY
     }
