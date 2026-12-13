@@ -296,9 +296,6 @@ class CallerRegionOverlayService : AccessibilityService() {
 
             val safeX = position.x.coerceAtLeast(0)
             val targetY = position.y
-            placedLabelObstacles += CallerRegionOverlayObstacle(
-                safeX, targetY, safeX + view.measuredWidth, targetY + view.measuredHeight
-            )
             if (existingView == null) {
                 // Attach the label at its final coordinates so it never flashes
                 // at the top-left corner before the first layout update.
@@ -317,15 +314,32 @@ class CallerRegionOverlayService : AccessibilityService() {
                     y = targetY
                 }
                 runCatching { manager.addView(view, params) }
-                    .onSuccess { overlays[result.key] = view }
+                    .onSuccess {
+                        overlays[result.key] = view
+                        placedLabelObstacles += CallerRegionOverlayObstacle(
+                            safeX, targetY, safeX + view.measuredWidth, targetY + view.measuredHeight
+                        )
+                    }
             } else {
                 val params = view.layoutParams as? WindowManager.LayoutParams
-                if (params != null && (params.x != safeX || params.y != targetY)) {
+                val positioned = if (params == null) {
+                    false
+                } else if (params.x != safeX || params.y != targetY) {
                     // Avoid redundant window updates that can feed accessibility
                     // TYPE_WINDOWS_CHANGED events back into the scan scheduler.
                     params.x = safeX
                     params.y = targetY
-                    runCatching { manager.updateViewLayout(view, params) }
+                    runCatching { manager.updateViewLayout(view, params) }.isSuccess
+                } else {
+                    true
+                }
+                if (positioned) {
+                    placedLabelObstacles += CallerRegionOverlayObstacle(
+                        safeX, targetY, safeX + view.measuredWidth, targetY + view.measuredHeight
+                    )
+                } else {
+                    overlays.remove(result.key)
+                    runCatching { manager.removeView(view) }
                 }
             }
         }
