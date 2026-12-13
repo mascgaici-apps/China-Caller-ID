@@ -551,7 +551,7 @@ class CallerRegionOverlayService : AccessibilityService() {
                     // TYPE_WINDOWS_CHANGED events back into the scan scheduler.
                     params.x = safeX
                     params.y = targetY
-                    runCatching { manager.updateViewLayout(view, params) }
+                    runCatching { host.manager.updateViewLayout(view, params) }
                         .onSuccess { CallerRegionOverlayDiagnostics.recordOverlay(this, "updated") }
                         .onFailure { CallerRegionOverlayDiagnostics.recordOverlay(this, "update_failed") }
                         .isSuccess
@@ -559,7 +559,7 @@ class CallerRegionOverlayService : AccessibilityService() {
                     true
                 }
                 if (positioned) {
-                    placedLabelObstacles += CallerRegionOverlayObstacle(
+                    placed += CallerRegionOverlayObstacle(
                         safeX, targetY, safeX + view.measuredWidth, targetY + view.measuredHeight
                     )
                 } else {
@@ -584,7 +584,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         elevation = dp(2, context).toFloat()
         background = GradientDrawable().apply {
             setColor(Color.argb(232, 32, 33, 36))
-            cornerRadius = dp(9).toFloat()
+            cornerRadius = dp(9, context).toFloat()
             setStroke(dp(1, context), Color.argb(42, 255, 255, 255))
         }
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
