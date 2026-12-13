@@ -107,9 +107,10 @@ class CallerRegionOverlayService : AccessibilityService() {
             return
         }
         val candidates = ArrayList<VisibleNumber>(MAX_LABELS)
+        val interactiveObstacles = ArrayList<Rect>()
         val screenBounds = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
         try {
-            collectVisibleNumbers(root, candidates, 0, screenBounds)
+            collectVisibleNumbers(root, candidates, interactiveObstacles, 0, screenBounds)
         } finally {
             @Suppress("DEPRECATION")
             root.recycle()
@@ -150,7 +151,9 @@ class CallerRegionOverlayService : AccessibilityService() {
                 }
                 if (!Thread.currentThread().isInterrupted && !destroyed) {
                     mainHandler.post {
-                        if (!destroyed && requestGeneration == generation.get()) renderResults(results, candidates)
+                        if (!destroyed && requestGeneration == generation.get()) {
+                            renderResults(results, candidates, interactiveObstacles)
+                        }
                     }
                 }
             }
@@ -160,6 +163,7 @@ class CallerRegionOverlayService : AccessibilityService() {
     private fun collectVisibleNumbers(
         node: AccessibilityNodeInfo,
         output: MutableList<VisibleNumber>,
+        interactiveObstacles: MutableList<Rect>,
         depth: Int,
         screenBounds: Rect
     ) {
@@ -168,6 +172,23 @@ class CallerRegionOverlayService : AccessibilityService() {
         // currently usable display. Some dialers keep recycled/off-screen rows
         // in their accessibility tree during fast scrolling.
         if (!node.isVisibleToUser) return
+        val nodeBounds = Rect()
+        node.getBoundsInScreen(nodeBounds)
+        if (!nodeBounds.isEmpty && nodeBounds.width() > 0 && nodeBounds.height() > 0 &&
+            Rect.intersects(nodeBounds, screenBounds) &&
+            CallerRegionOverlayAnchorPolicy.isInteractiveObstacle(
+                node.className?.toString(), node.isClickable, node.isFocusable
+            )
+        ) {
+            val visibleControlBounds = Rect(nodeBounds)
+            if (visibleControlBounds.intersect(screenBounds) &&
+                visibleControlBounds.width() <= (screenBounds.width() * MAX_CONTROL_WIDTH_FRACTION).toInt() &&
+                visibleControlBounds.height() <= (screenBounds.height() * MAX_CONTROL_HEIGHT_FRACTION).toInt() &&
+                interactiveObstacles.none { it == visibleControlBounds }
+            ) {
+                interactiveObstacles += visibleControlBounds
+            }
+        }
         val text = buildString {
             node.text?.toString()?.let(::append)
             node.contentDescription?.toString()?.let {
@@ -206,7 +227,7 @@ class CallerRegionOverlayService : AccessibilityService() {
             if (output.size >= MAX_LABELS) break
             val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
             try {
-                collectVisibleNumbers(child, output, depth + 1, screenBounds)
+                collectVisibleNumbers(child, output, interactiveObstacles, depth + 1, screenBounds)
             } finally {
                 @Suppress("DEPRECATION")
                 child.recycle()
@@ -242,7 +263,11 @@ class CallerRegionOverlayService : AccessibilityService() {
         output += VisibleNumber(number, key, Rect(bounds))
     }
 
-    private fun renderResults(results: List<OverlayResult>, visibleAnchors: List<VisibleNumber>) {
+    private fun renderResults(
+        results: List<OverlayResult>,
+        visibleAnchors: List<VisibleNumber>,
+        interactiveObstacles: List<Rect>
+    ) {
         val manager = windowManager ?: return
         val wanted = results.associateBy { it.key }
         overlays.keys.filter { it !in wanted }.toList().forEach { key ->
@@ -259,6 +284,9 @@ class CallerRegionOverlayService : AccessibilityService() {
                 anchor.bounds.right, anchor.bounds.bottom
             )
         }
+        val controlObstacles = interactiveObstacles.map { bounds ->
+            CallerRegionOverlayObstacle(bounds.left, bounds.top, bounds.right, bounds.bottom)
+        }
         val placedLabelObstacles = ArrayList<CallerRegionOverlayObstacle>(results.size)
 
         results.forEach { result ->
@@ -271,7 +299,7 @@ class CallerRegionOverlayService : AccessibilityService() {
             )
             val obstacles = numberObstacles
                 .filterNot { (key, _) -> key == result.key }
-                .map { (_, obstacle) -> obstacle } + placedLabelObstacles
+                .map { (_, obstacle) -> obstacle } + controlObstacles + placedLabelObstacles
             val position = CallerRegionOverlayPlacement.calculate(
                 numberLeft = result.bounds.left,
                 numberTop = result.bounds.top,
@@ -385,6 +413,8 @@ class CallerRegionOverlayService : AccessibilityService() {
         private const val MAX_TREE_DEPTH = 24
         private const val MAX_ANCHOR_WIDTH_FRACTION = 0.82f
         private const val MAX_ANCHOR_HEIGHT_FRACTION = 0.22f
+        private const val MAX_CONTROL_WIDTH_FRACTION = 0.50f
+        private const val MAX_CONTROL_HEIGHT_FRACTION = 0.25f
         private val supportedDialerPackages = setOf(
             "com.samsung.android.dialer",
             "com.samsung.android.incallui",
