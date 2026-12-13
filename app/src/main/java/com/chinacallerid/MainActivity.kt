@@ -16,6 +16,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.PowerManager
 import android.provider.Settings
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
@@ -92,6 +93,19 @@ class MainActivity : Activity() {
         content.addView(Button(this).apply {
             text = "启用号码界面识别服务"
             setOnClickListener { explainAndOpenAccessibilitySettings() }
+        }, matchWidth())
+        content.addView(Button(this).apply {
+            text = "后台常驻与省电设置"
+            setOnClickListener {
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }.onFailure {
+                    runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                        .onFailure {
+                            Toast.makeText(this@MainActivity, "无法打开系统设置。", Toast.LENGTH_LONG).show()
+                        }
+                }
+            }
         }, matchWidth())
         content.addView(Button(this).apply {
             text = "授权网络诊断与通知权限"
@@ -526,7 +540,12 @@ class MainActivity : Activity() {
         val overlayEnabled = isOverlayAccessibilityEnabled()
         appendLine("号码界面识别服务：${if (overlayEnabled) "已启用" else "未启用（需在无障碍设置中手动开启）"}")
         appendLine("后台运行：${if (overlayEnabled) "由 Android 无障碍服务托管；划掉应用任务不会主动停止" else "需先启用号码界面识别服务"}")
-        appendLine("注意：强行停止应用或关闭无障碍服务会停止识别；系统省电策略仍可能影响服务恢复。")
+        appendLine("开机自动恢复：${if (overlayEnabled) "已就绪；无障碍服务由 Android 系统在重启后自动重新绑定" else "未就绪；请先手动启用号码界面识别服务"}")
+        appendLine("低功耗策略：事件触发式识别；空闲时不进行定时轮询或持续唤醒。")
+        val powerManager = getSystemService(PowerManager::class.java)
+        val batteryOptimizationIgnored = powerManager?.isIgnoringBatteryOptimizations(packageName) == true
+        appendLine("电池优化：${if (batteryOptimizationIgnored) "已豁免" else "系统电池优化仍可能限制后台恢复；可打开下方设置检查"}")
+        appendLine("注意：强行停止应用或关闭无障碍服务会停止识别；厂商省电策略仍可能影响服务恢复。")
         if (Build.VERSION.SDK_INT >= 33) {
             val notificationsGranted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             appendLine("通知运行时权限：${if (notificationsGranted) "已授权" else "未授权"}")
