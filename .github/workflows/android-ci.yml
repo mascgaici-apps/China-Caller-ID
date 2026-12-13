@@ -24,8 +24,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Unit tests, lint, and debug validation build
-        run: gradle testDebugUnitTest testReleaseUnitTest lintDebug lintRelease assembleDebug
+      - name: Unit tests (retry transient Robolectric artifact download failures)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2; do
+            if gradle testDebugUnitTest testReleaseUnitTest; then
+              break
+            fi
+            if [ "$attempt" -eq 2 ]; then
+              echo "::error::Unit tests failed on both attempts; refusing to continue with lint or packaging."
+              exit 1
+            fi
+            echo "::warning::Unit tests failed on the first attempt. Retrying once in case Robolectric's remote Android artifact download was transient."
+            sleep 10
+          done
+      - name: Lint and debug validation build
+        run: gradle lintDebug lintRelease assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: debug-validation-only
