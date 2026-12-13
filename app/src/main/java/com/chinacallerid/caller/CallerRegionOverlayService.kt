@@ -110,7 +110,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         val interactiveObstacles = ArrayList<Rect>()
         val screenBounds = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
         try {
-            collectVisibleNumbers(root, candidates, interactiveObstacles, 0, screenBounds)
+            collectVisibleNumbers(root, candidates, interactiveObstacles, 0, screenBounds, intArrayOf(0))
         } finally {
             @Suppress("DEPRECATION")
             root.recycle()
@@ -165,9 +165,14 @@ class CallerRegionOverlayService : AccessibilityService() {
         output: MutableList<VisibleNumber>,
         interactiveObstacles: MutableList<Rect>,
         depth: Int,
-        screenBounds: Rect
+        screenBounds: Rect,
+        scannedNodeCount: IntArray
     ) {
-        if (depth > MAX_TREE_DEPTH) return
+        // Bound total work as well as recursion depth. Some vendor accessibility
+        // trees contain very wide recycled hierarchies; a depth limit alone does
+        // not prevent a single scan from visiting thousands of sibling nodes.
+        if (depth > MAX_TREE_DEPTH || scannedNodeCount[0] >= MAX_SCANNED_NODES) return
+        scannedNodeCount[0]++
         // Ignore accessibility nodes that are hidden or positioned outside the
         // currently usable display. Some dialers keep recycled/off-screen rows
         // in their accessibility tree during fast scrolling.
@@ -226,7 +231,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         for (index in 0 until node.childCount) {
             val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
             try {
-                collectVisibleNumbers(child, output, interactiveObstacles, depth + 1, screenBounds)
+                collectVisibleNumbers(child, output, interactiveObstacles, depth + 1, screenBounds, scannedNodeCount)
             } finally {
                 @Suppress("DEPRECATION")
                 child.recycle()
@@ -410,6 +415,7 @@ class CallerRegionOverlayService : AccessibilityService() {
         private const val SCAN_DELAY_MS = 180L
         private const val MAX_LABELS = 20
         private const val MAX_TREE_DEPTH = 24
+        private const val MAX_SCANNED_NODES = 4_000
         private const val MAX_ANCHOR_WIDTH_FRACTION = 0.82f
         private const val MAX_ANCHOR_HEIGHT_FRACTION = 0.22f
         private const val MAX_CONTROL_WIDTH_FRACTION = 0.50f
