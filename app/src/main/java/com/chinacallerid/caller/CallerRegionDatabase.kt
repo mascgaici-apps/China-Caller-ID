@@ -54,10 +54,10 @@ class CallerRegionDatabase internal constructor(
 
     fun lookup(rawNumber: String?): CallerRegion? {
         ensureReady()
-        val national = PhoneNumberNormalizer.toNationalNumber(rawNumber) ?: return null
+        val prefix = PhoneNumberNormalizer.toMobileLookupPrefix(rawNumber) ?: return null
         readableDatabase.rawQuery(
             "SELECT prefix, province, city, carrier, virtual_operator FROM prefixes WHERE prefix = ? LIMIT 1",
-            arrayOf(national.take(7))
+            arrayOf(prefix)
         ).use { cursor ->
             if (!cursor.moveToFirst()) return null
             return CallerRegion(
