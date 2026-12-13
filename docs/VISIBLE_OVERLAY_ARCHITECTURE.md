@@ -38,3 +38,5 @@ Use the Samsung Galaxy Z Flip5 SM-F731N on Android 16 / One UI 8.5:
 - Confirm no number or accessibility content is sent over the network or written to logs.
 
 Do not publish a user-test APK until the automated build/lint checks pass and the Samsung device validation plan is ready. A CI pass alone does not establish real-device compatibility.
+
+- Interactive call-control protection recognizes standard Android button/switch classes and any clickable custom accessibility node. Vendor controls may report `clickable=true` while `focusable=false`; requiring both flags would miss them. Candidate obstacle bounds are still clipped to the display and rejected when implausibly large, so broad clickable rows are not treated as precise call controls.
