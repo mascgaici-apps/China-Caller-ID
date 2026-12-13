@@ -24,7 +24,8 @@
             android:name=".caller.CallerRegionOverlayService"
             android:label="China Caller ID 号码归属地显示"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true">
+            android:exported="true"
+            android:stopWithTask="false">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
