@@ -310,14 +310,16 @@ class CallerRegionOverlayService : AccessibilityService() {
             }
             val bounds = Rect()
             source.getBoundsInScreen(bounds)
-            val screenBounds = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+            val displayId = displayIdForWindow(source.windowId)
+            val host = overlayHost(displayId) ?: return
+            val screenBounds = Rect(0, 0, host.metrics.widthPixels, host.metrics.heightPixels)
             if (bounds.isEmpty || !bounds.intersect(screenBounds) ||
                 !isPlausibleNumberAnchor(bounds, screenBounds)
             ) return
             val identity = source.viewIdResourceName?.takeIf { it.isNotBlank() }
                 ?: source.className?.toString().orEmpty()
             val key = stableOverlayKey(number, identity)
-            pendingEventAnchor = VisibleNumber(number, key, Rect(bounds), identity, android.view.Display.DEFAULT_DISPLAY)
+            pendingEventAnchor = VisibleNumber(number, key, Rect(bounds), identity, displayId)
             pendingEventPackage = packageName
         } finally {
             @Suppress("DEPRECATION")
