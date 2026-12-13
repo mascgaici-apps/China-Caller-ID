@@ -539,8 +539,10 @@ class MainActivity : Activity() {
         appendLine("归属地显示层：Android 无障碍专用悬浮层（不依赖普通悬浮窗权限）")
         val overlayEnabled = isOverlayAccessibilityEnabled()
         appendLine("号码界面识别服务：${if (overlayEnabled) "已启用" else "未启用（需在无障碍设置中手动开启）"}")
-        appendLine("后台运行：${if (overlayEnabled) "由 Android 无障碍服务托管；划掉应用任务不会主动停止" else "需先启用号码界面识别服务"}")
-        appendLine("开机自动恢复：${if (overlayEnabled) "已就绪；无障碍服务由 Android 系统在重启后自动重新绑定" else "未就绪；请先手动启用号码界面识别服务"}")
+        val serviceConnected = com.chinacallerid.caller.CallerRegionServiceRuntime.isConnected
+        appendLine("当前服务连接：${if (serviceConnected) "Android 已实际绑定，无障碍服务正在运行" else if (overlayEnabled) "设置中已启用，但当前尚未观察到系统绑定；可重新进入无障碍设置检查" else "未运行；需先启用号码界面识别服务"}")
+        appendLine("后台运行：${if (serviceConnected) "由 Android 无障碍服务托管；划掉应用任务不会主动停止" else "当前未确认服务处于运行状态"}")
+        appendLine("开机恢复机制：${if (overlayEnabled) "已启用 Android 无障碍服务的系统重绑定机制；重启后仍需以此处实际绑定状态为准" else "未就绪；请先手动启用号码界面识别服务"}")
         appendLine("低功耗策略：事件触发式识别；空闲时不进行定时轮询或持续唤醒。")
         val powerManager = getSystemService(PowerManager::class.java)
         val batteryOptimizationIgnored = powerManager?.isIgnoringBatteryOptimizations(packageName) == true
