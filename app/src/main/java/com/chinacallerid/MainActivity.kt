@@ -492,7 +492,7 @@ class MainActivity : Activity() {
                             .setNeutralButton("版本页面") { _, _ ->
                                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.releaseUrl)))
                             }
-                            .setPositiveButton("下载更新") { _, _ -> downloadUpdate(release) }
+                            .setPositiveButton("下载并安装") { _, _ -> downloadUpdate(release) }
                             .show()
                     }
                 }.onFailure { error ->
@@ -506,6 +506,26 @@ class MainActivity : Activity() {
     }
 
     private fun downloadUpdate(release: GithubAppRelease) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
+        ) {
+            Toast.makeText(
+                this,
+                "首次自动安装需要允许 China Caller ID 安装本应用下载的更新包。授权后请再次点击检查更新。",
+                Toast.LENGTH_LONG
+            ).show()
+            runCatching {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            }.onFailure {
+                Toast.makeText(this, "无法打开安装授权设置，请在系统设置中允许此应用安装未知应用。", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         val downloadManager = getSystemService(DownloadManager::class.java)
         if (downloadManager == null) {
             Toast.makeText(this, "系统下载服务不可用。", Toast.LENGTH_LONG).show()
@@ -516,15 +536,19 @@ class MainActivity : Activity() {
                 setTitle("China Caller ID ${release.versionName}")
                 setDescription("正在下载正式签名更新包")
                 setMimeType("application/vnd.android.package-archive")
-                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                 setDestinationInExternalFilesDir(
                     this@MainActivity, Environment.DIRECTORY_DOWNLOADS,
                     "China-Caller-ID-${release.versionName}.apk"
                 )
             }
-            downloadManager.enqueue(request)
+            val downloadId = downloadManager.enqueue(request)
+            getSharedPreferences(AppUpdateDownloadReceiver.PREFERENCES, MODE_PRIVATE)
+                .edit()
+                .putLong(AppUpdateDownloadReceiver.KEY_DOWNLOAD_ID, downloadId)
+                .apply()
         }.onSuccess {
-            Toast.makeText(this, "已开始下载。下载完成后，点击系统下载通知安装更新。", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "已开始下载。下载完成后会自动打开 Android 系统安装确认界面。", Toast.LENGTH_LONG).show()
         }.onFailure { error ->
             Toast.makeText(this, "无法开始下载：${error.message}", Toast.LENGTH_LONG).show()
         }
