@@ -1,6 +1,7 @@
 package com.chinacallerid.caller
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
@@ -46,6 +47,7 @@ class CallerRegionOverlayService : AccessibilityService() {
     }
     @Volatile private var destroyed = false
 
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onServiceConnected() {
         super.onServiceConnected()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
@@ -481,19 +483,27 @@ class CallerRegionOverlayService : AccessibilityService() {
     }
 
     private fun createLabel(): TextView = TextView(this).apply {
+        // A restrained system-chip appearance: compact typography, opaque-enough
+        // contrast, subtle outline and a small elevation without a flashy glow.
         textSize = 11f
-        setTextColor(Color.WHITE)
-        setPadding(dp(8), dp(3), dp(8), dp(3))
-        alpha = 0.92f
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        letterSpacing = 0.01f
+        includeFontPadding = false
+        setTextColor(Color.rgb(248, 249, 250))
+        setPadding(dp(9), dp(5), dp(9), dp(5))
+        minHeight = dp(26)
+        alpha = 0.96f
+        elevation = dp(2).toFloat()
         background = GradientDrawable().apply {
-            setColor(Color.argb(205, 28, 35, 48))
-            cornerRadius = dp(12).toFloat()
-            setStroke(dp(1), Color.argb(90, 255, 255, 255))
+            setColor(Color.argb(232, 32, 33, 36))
+            cornerRadius = dp(9).toFloat()
+            setStroke(dp(1), Color.argb(42, 255, 255, 255))
         }
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         isClickable = false
         isFocusable = false
         maxLines = 1
+        setIncludeFontPadding(false)
     }
 
     private fun clearOverlays() {
