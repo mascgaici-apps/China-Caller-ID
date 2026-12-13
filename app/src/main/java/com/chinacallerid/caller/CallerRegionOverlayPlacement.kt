@@ -2,7 +2,10 @@ package com.chinacallerid.caller
 
 data class CallerRegionOverlayPosition(val x: Int, val y: Int)
 
-/** Places a compact label beside a number and keeps it inside the visible screen bounds. */
+/**
+ * Places a compact label beside a number without covering its anchor.
+ * Returns null when the label cannot fit in a non-overlapping position.
+ */
 object CallerRegionOverlayPlacement {
     fun calculate(
         numberLeft: Int,
@@ -15,13 +18,17 @@ object CallerRegionOverlayPlacement {
         labelHeight: Int,
         horizontalGap: Int,
         verticalGap: Int
-    ): CallerRegionOverlayPosition {
+    ): CallerRegionOverlayPosition? {
         val safeWidth = screenWidth.coerceAtLeast(0)
         val safeHeight = screenHeight.coerceAtLeast(0)
         val safeLabelWidth = labelWidth.coerceAtLeast(0)
         val safeLabelHeight = labelHeight.coerceAtLeast(0)
-        val xMax = (safeWidth - safeLabelWidth).coerceAtLeast(0)
-        val yMax = (safeHeight - safeLabelHeight).coerceAtLeast(0)
+        if (safeWidth == 0 || safeHeight == 0 ||
+            safeLabelWidth > safeWidth || safeLabelHeight > safeHeight
+        ) return null
+
+        val xMax = safeWidth - safeLabelWidth
+        val yMax = safeHeight - safeLabelHeight
         val gapX = horizontalGap.coerceAtLeast(0)
         val gapY = verticalGap.coerceAtLeast(0)
         val placeRight = numberRight + gapX + safeLabelWidth <= safeWidth
@@ -30,12 +37,12 @@ object CallerRegionOverlayPlacement {
         } else {
             numberLeft.coerceAtLeast(0).coerceAtMost(xMax)
         }
-        val preferredY = when {
-            placeRight -> numberTop
+        val y = when {
+            placeRight -> numberTop.coerceAtLeast(0).coerceAtMost(yMax)
             numberBottom + gapY + safeLabelHeight <= safeHeight -> numberBottom + gapY
             numberTop - gapY - safeLabelHeight >= 0 -> numberTop - gapY - safeLabelHeight
-            else -> numberBottom + gapY
+            else -> return null
         }
-        return CallerRegionOverlayPosition(x, preferredY.coerceAtLeast(0).coerceAtMost(yMax))
+        return CallerRegionOverlayPosition(x, y)
     }
 }
