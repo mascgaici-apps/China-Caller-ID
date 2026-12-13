@@ -5,6 +5,7 @@
 - Increase the per-scan label capacity to 40 visible anchors.
 - Refresh the app home screen with grouped cards, clearer feature hierarchy, and a dedicated device-status report.
 - Improve in-app updates: after download, hand the signed APK to Android Package Installer for its normal user confirmation flow; first-time installs may require enabling this app as an allowed installer.
+- Restrict the DownloadManager completion receiver to system/app-internal delivery rather than accepting broadcasts from other apps.
 
 ## 0.3.9
 
