@@ -41,6 +41,7 @@ jobs:
       - name: Require exact main commit and explicit approval inputs
         id: release
         env:
+          GH_TOKEN: ${{ github.token }}
           APPROVED_COMMIT_SHA: ${{ inputs.approved_commit_sha }}
           APPROVED_CI_RUN_ID: ${{ inputs.approved_ci_run_id }}
           APPROVED_APK_SHA256: ${{ inputs.approved_apk_sha256 }}
