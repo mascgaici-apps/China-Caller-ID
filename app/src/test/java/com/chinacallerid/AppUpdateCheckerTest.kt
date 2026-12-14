@@ -64,6 +64,37 @@ class AppUpdateCheckerTest {
         )
     }
 
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsApkAssetFromDifferentReleaseTag() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace(
+                "/releases/download/v0.3.0/china-caller-id.apk",
+                "/releases/download/v9.9.9/china-caller-id.apk"
+            )
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsApkAssetUrlWithQueryOrFragment() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace(
+                "/releases/download/v0.3.0/china-caller-id.apk",
+                "/releases/download/v0.3.0/china-caller-id.apk?source=untrusted"
+            )
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsReleasePageForDifferentTag() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace(
+                "/releases/tag/v0.3.0",
+                "/releases/tag/v9.9.9"
+            )
+        )
+    }
+
     private fun releaseJson(): String = """
         {
           "tag_name":"v0.3.0",
