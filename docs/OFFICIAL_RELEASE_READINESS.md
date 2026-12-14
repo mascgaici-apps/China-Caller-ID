@@ -7,10 +7,10 @@ This document is the release gate for the first public/stable release. A green C
 - Application ID: `com.chinacallerid`
 - Preparation build metadata: `0.5.1` / `versionCode 15` (unchanged; this is a hardening test build, not a new public version).
 - Release-preparation branch: `chore/official-release-prep`.
-- Preparation source commit: `5022c438727f9e202111888ff620d86f73da32f3`.
-- CI run: `49210984544` — all steps passed, including Debug/Release unit tests, Debug/Release lint, debug validation build, signed release assembly, certificate SHA-256 check, and package/version identity check.
-- Signed test artifact ID: `16716153297`; artifact name: `signed-test-apk`; artifact ZIP SHA-256: `56d0574affda6d66d35337667c2bc331087f8d5d6612fdffe3b7c268d7e5a158`.
-- Extracted APK SHA-256: `d80a7e8d5bc797173c9f33be79c7aebad50f4baea815fda7b114d98a58678798`.
+- Preparation source commit: `a1e400e457041771a741cc27ddb1c42f064861e1`.
+- CI run: `49214286178` — all steps passed, including Debug/Release unit tests, Debug/Release lint, debug validation build, signed release assembly, certificate SHA-256 check, and package/version identity check.
+- Signed test artifact ID: `16718237655`; artifact name: `signed-test-apk`; artifact ZIP SHA-256: `336052cbe86bc8f48f49e5db05ce9fc79bc885a9ffc2a2aad0fc46206c6901d7`.
+- Extracted APK SHA-256: `a869803f5d8faabdeb37297d30c43044854e50f3fa6848a8bcd86cd239021bb4`.
 - Existing organization signing certificate must remain unchanged; CI verified the APK certificate against `signing/release-certificate.sha256`.
 - Feature PR #2 and release-preparation PR #5 remain Draft. Neither is approved for merge or publication.
 - No target-device acceptance result has yet been recorded for this candidate.
@@ -31,12 +31,14 @@ This document is the release gate for the first public/stable release. A green C
 
 ### A. Source and build integrity
 
-- [x] Unit tests pass for Debug and Release variants in CI run `49210984544`.
+- [x] Unit tests pass for Debug and Release variants in CI run `49214286178`.
 - [x] Lint passes for Debug and Release variants in CI run `49210984544`.
 - [x] Release APK builds with the organization signing key.
 - [x] APK signature certificate SHA-256 matches `signing/release-certificate.sha256` in CI.
 - [x] APK package is `com.chinacallerid`; version metadata is `0.5.1` / `15`.
-- [x] CI artifact and extracted APK SHA-256 values recorded above.
+- [x] CI artifact ZIP digest matches GitHub's artifact digest; extracted APK SHA-256 is recorded above.
+- [x] In-app update metadata requires the exact official asset/release URL and a valid GitHub SHA-256 digest; downloaded APK bytes are re-hashed before PackageInstaller receives them. Tests cover missing/malformed digests and tampered bytes.
+- [x] Curated hotline identity records expire 365 days after source verification and are evaluated against the current date; expired records no longer produce labels.
 - [ ] Review all changes in the release candidate PR; no unrelated feature or generated binary changes.
 - [ ] Confirm the workflow builds the pinned source revision and the release artifact comes from that same revision.
 - [ ] Confirm no debug-only suffix, test endpoint, placeholder, or diagnostic-only behavior is present in the release variant.
@@ -94,7 +96,8 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 - The manifest currently declares `android:allowBackup="true"`. This is not changed in this preparation patch; backup inclusion/exclusion and device-transfer behavior must be explicitly reviewed before stable release.
 - The manifest requests `INTERNET`, `READ_PHONE_STATE`, `POST_NOTIFICATIONS`, and `REQUEST_INSTALL_PACKAGES`. Their user-visible purpose and necessity must be documented in the final privacy/permission review.
 - The risk preference previously defaulted to enabled despite there being no authorized risk dataset. The preparation branch now hard-gates the risk-warning setting off, disables the UI switch, and adds regression tests until an authorized dataset is available.
-- The overlay diagnostics currently persist aggregate counters, event types, and supported package names locally; they intentionally do not persist phone-number text, contact names, or screen contents. The export/report path must still be reviewed before release.
+- The overlay diagnostics currently persist aggregate counters, event types, and only explicitly supported phone-related package names locally; unsupported application package names are discarded. They intentionally do not persist phone-number text, contact names, or screen contents. The export/report path must still be reviewed before release.
+- The update flow now checks the GitHub asset SHA-256 metadata and verifies the downloaded APK bytes before handing the file to Android PackageInstaller. Android still enforces package signature continuity and user confirmation.
 - The AccessibilityService XML declares view-content retrieval and interactive-window access, but disables gesture execution. The actual event handling and package filtering still require source-level review before release.
 
 ## Current blockers
@@ -111,12 +114,12 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 | Field | Value |
 |---|---|
 | Preparation branch | `chore/official-release-prep` |
-| Preparation source commit | `5022c438727f9e202111888ff620d86f73da32f3` |
-| Preparation CI run | `49210984544` (success) |
+| Preparation source commit | `a1e400e457041771a741cc27ddb1c42f064861e1` |
+| Preparation CI run | `49214286178` (success) |
 | Preparation APK metadata | `0.5.1` / `15` |
-| Signed artifact ID | `16716153297` |
-| Artifact ZIP SHA-256 | `56d0574affda6d66d35337667c2bc331087f8d5d6612fdffe3b7c268d7e5a158` |
-| APK SHA-256 | `d80a7e8d5bc797173c9f33be79c7aebad50f4baea815fda7b114d98a58678798` |
+| Signed artifact ID | `16718237655` |
+| Artifact ZIP SHA-256 | `336052cbe86bc8f48f49e5db05ce9fc79bc885a9ffc2a2aad0fc46206c6901d7` |
+| APK SHA-256 | `a869803f5d8faabdeb37297d30c43044854e50f3fa6848a8bcd86cd239021bb4` |
 | Device acceptance | Pending |
 | Owner approval | Pending |
 | Stable publication | Not authorized |
