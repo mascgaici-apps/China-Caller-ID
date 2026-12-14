@@ -84,7 +84,7 @@ internal object CallerRegionOverlayDiagnostics {
             appendLine("最近事件类型：${p.getInt("last_event_type", 0)}")
             appendLine("最近事件时间：${time("last_event_at")}")
             appendLine()
-            append("隐私说明：报告不包含电话号码、联系人姓名、短信内容或屏幕文字。")
+            append("隐私说明：报告不包含电话号码、联系人姓名、短信内容、屏幕文字或应用包名。")
         }
     }
 
