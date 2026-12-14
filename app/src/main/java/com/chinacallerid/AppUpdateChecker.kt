@@ -62,7 +62,9 @@ internal object AppUpdateChecker {
                 uri.host == "github.com" &&
                 uri.port == -1 &&
                 uri.rawUserInfo == null &&
-                uri.path.orEmpty().startsWith(EXPECTED_DOWNLOAD_PATH) &&
+                uri.rawPath == "$EXPECTED_DOWNLOAD_PATH$tag/$APK_ASSET_NAME" &&
+                uri.rawQuery == null &&
+                uri.rawFragment == null &&
                 asset.optString("content_type") == "application/vnd.android.package-archive" &&
                 asset.optLong("size", 0L) > 0L
             ) {
@@ -79,9 +81,9 @@ internal object AppUpdateChecker {
                 releaseUri.host == "github.com" &&
                 releaseUri.port == -1 &&
                 releaseUri.rawUserInfo == null &&
-                releaseUri.path.orEmpty().startsWith(
-                    "/mascgaici-apps/China-Caller-ID/releases/"
-                )
+                releaseUri.rawPath == "/mascgaici-apps/China-Caller-ID/releases/tag/$tag" &&
+                releaseUri.rawQuery == null &&
+                releaseUri.rawFragment == null
         ) { "Release 页面地址无效" }
         return GithubAppRelease(
             versionName = version,
