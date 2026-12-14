@@ -7,10 +7,10 @@ This document is the release gate for the first public/stable release. A green C
 - Application ID: `com.chinacallerid`
 - Preparation build metadata: `0.5.1` / `versionCode 15` (unchanged; this is a hardening test build, not a new public version).
 - Release-preparation branch: `chore/official-release-prep`.
-- Preparation source commit: `a1e400e457041771a741cc27ddb1c42f064861e1`.
-- CI run: `49214286178` — all steps passed, including Debug/Release unit tests, Debug/Release lint, debug validation build, signed release assembly, certificate SHA-256 check, and package/version identity check.
-- Signed test artifact ID: `16718237655`; artifact name: `signed-test-apk`; artifact ZIP SHA-256: `336052cbe86bc8f48f49e5db05ce9fc79bc885a9ffc2a2aad0fc46206c6901d7`.
-- Extracted APK SHA-256: `a869803f5d8faabdeb37297d30c43044854e50f3fa6848a8bcd86cd239021bb4`.
+- Latest signed hardening candidate source commit: `9c0059d9f4a20cb967c5b6e75f473cd811ecd0e0` (subsequent commits currently update release/privacy documentation only and require their own CI run).
+- Latest signed candidate CI run: `49219722802` — all steps passed, including unit tests, lint, debug validation build, signed release assembly, certificate SHA-256 check, and package/version identity check.
+- Signed test artifact ID: `16720675721`; artifact name: `signed-test-apk`; artifact ZIP SHA-256: `337005f1bd5c5e7a411cad85a2e54f7cd9ea5ff6ed18f87bb2903abb0263f4b8`.
+- Extracted APK SHA-256: `27edf64960242056fba24fa74482816c8a44375316c9b272ecea8b314cd0d673`.
 - Existing organization signing certificate must remain unchanged; CI verified the APK certificate against `signing/release-certificate.sha256`.
 - Feature PR #2 and release-preparation PR #5 remain Draft. Neither is approved for merge or publication.
 - No target-device acceptance result has yet been recorded for this candidate.
@@ -31,8 +31,8 @@ This document is the release gate for the first public/stable release. A green C
 
 ### A. Source and build integrity
 
-- [x] Unit tests pass for Debug and Release variants in CI run `49214286178`.
-- [x] Lint passes for Debug and Release variants in CI run `49214286178`.
+- [x] Unit tests pass in latest signed candidate CI run `49219722802`.
+- [x] Lint passes in latest signed candidate CI run `49219722802`.
 - [x] Release APK builds with the organization signing key.
 - [x] APK signature certificate SHA-256 matches `signing/release-certificate.sha256` in CI.
 - [x] APK package is `com.chinacallerid`; version metadata is `0.5.1` / `15`.
@@ -114,12 +114,12 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 | Field | Value |
 |---|---|
 | Preparation branch | `chore/official-release-prep` |
-| Preparation source commit | `a1e400e457041771a741cc27ddb1c42f064861e1` |
-| Preparation CI run | `49214286178` (success) |
+| Signed candidate source commit | `9c0059d9f4a20cb967c5b6e75f473cd811ecd0e0` |
+| Signed candidate CI run | `49219722802` (success) |
 | Preparation APK metadata | `0.5.1` / `15` |
-| Signed artifact ID | `16718237655` |
-| Artifact ZIP SHA-256 | `336052cbe86bc8f48f49e5db05ce9fc79bc885a9ffc2a2aad0fc46206c6901d7` |
-| APK SHA-256 | `a869803f5d8faabdeb37297d30c43044854e50f3fa6848a8bcd86cd239021bb4` |
+| Signed artifact ID | `16720675721` |
+| Artifact ZIP SHA-256 | `337005f1bd5c5e7a411cad85a2e54f7cd9ea5ff6ed18f87bb2903abb0263f4b8` |
+| APK SHA-256 | `27edf64960242056fba24fa74482816c8a44375316c9b272ecea8b314cd0d673` |
 | Device acceptance | Pending |
 | Owner approval | Pending |
 | Stable publication | Not authorized |
