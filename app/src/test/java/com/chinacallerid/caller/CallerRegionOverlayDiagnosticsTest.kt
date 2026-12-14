@@ -13,7 +13,7 @@ class CallerRegionOverlayDiagnosticsTest {
     private fun context(): Context = RuntimeEnvironment.getApplication()
 
     @Test
-    fun unsupportedAppPackageNamesAreNotPersistedInDiagnostics() {
+    fun unsupportedAppPackageNamesAreNeverPersistedOrExported() {
         val context = context()
         CallerRegionOverlayDiagnostics.reset(context)
 
@@ -26,11 +26,11 @@ class CallerRegionOverlayDiagnosticsTest {
 
         val report = CallerRegionOverlayDiagnostics.report(context)
         assertFalse(report.contains("com.example.privateapp"))
-        assertTrue(report.contains("包名"))
+        assertTrue(report.contains("最近事件类型"))
     }
 
     @Test
-    fun supportedPhonePackageNameRemainsAvailableForTroubleshooting() {
+    fun supportedPhonePackageNamesAreAlsoExcludedFromDiagnostics() {
         val context = context()
         CallerRegionOverlayDiagnostics.reset(context)
 
@@ -41,7 +41,7 @@ class CallerRegionOverlayDiagnosticsTest {
             supported = true
         )
 
-        assertTrue(
+        assertFalse(
             CallerRegionOverlayDiagnostics.report(context)
                 .contains("com.samsung.android.dialer")
         )
