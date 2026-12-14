@@ -8,6 +8,7 @@ import android.content.Context
 /** Centralizes notification privacy and respects notification-channel choices made by the user. */
 internal object CallerRegionNotification {
     const val CHANNEL_ID = "caller_region"
+    const val CURRENT_NOTIFICATION_ID = 0x434944
 
     /**
      * Creates the channel only when it does not exist. Existing importance is user-owned:
@@ -24,15 +25,17 @@ internal object CallerRegionNotification {
         return existing.importance != NotificationManager.IMPORTANCE_NONE
     }
 
+    fun cancelCurrent(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        manager.cancel(CURRENT_NOTIFICATION_ID)
+    }
+
     fun build(context: Context, region: CallerRegion): Notification =
         Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentTitle("来电归属地")
             .setContentText(region.displayName())
             .setCategory(Notification.CATEGORY_CALL)
-            // The notification contains only the resolved region, never the caller's
-            // phone number. Make that limited information available on the lock screen
-            // so incoming calls can still show a useful region when overlays are hidden.
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setPublicVersion(
                 Notification.Builder(context, CHANNEL_ID)
