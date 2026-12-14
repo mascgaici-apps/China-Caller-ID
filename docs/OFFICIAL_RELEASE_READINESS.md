@@ -49,7 +49,7 @@ This document is the release gate for the first public/stable release. A green C
 - [ ] Review AccessibilityService scope and package allowlist. No global screen scraping, gesture capability, or unrelated app traversal.
 - [ ] Verify phone numbers, contacts, call logs, accessibility text, and SIM identifiers are not uploaded or written to logs.
 - [ ] Verify diagnostics are privacy-safe and user-initiated; redact personal data from exported reports.
-- [ ] Review backup behavior and sensitive preferences/database contents; document whether app backup is appropriate.
+- [x] Backup policy is explicit: retain user display preferences, exclude aggregate accessibility diagnostics and transient updater state from cloud/device-transfer backups, and exclude the regenerable bundled caller-region database. Legacy and Android 12+ rules are both present; `allowBackup` remains enabled so user settings can migrate.
 - [ ] Review update download URL validation, APK handoff, receiver export state, and Android's user-confirmed install flow.
 - [ ] Verify no silent install, automatic call rejection, automatic answering, or unexpected default-dialer takeover.
 - [ ] Verify privacy notice, data retention, third-party data attribution, and support/contact information are included before public distribution.
@@ -93,7 +93,7 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 
 ## Audit findings and safeguards
 
-- The manifest currently declares `android:allowBackup="true"`. This is not changed in this preparation patch; backup inclusion/exclusion and device-transfer behavior must be explicitly reviewed before stable release.
+- The manifest retains `android:allowBackup="true"` to preserve user preference migration. `@xml/backup_rules` and `@xml/data_extraction_rules` exclude `caller_region_overlay_diagnostics.xml`, `caller_id_update.xml`, and the regenerable `caller_regions.db` from legacy, cloud, and device-transfer backups. The app preference files `caller_info_preferences.xml` and `overlay_display.xml` remain eligible for migration.
 - The manifest requests `INTERNET`, `READ_PHONE_STATE`, `POST_NOTIFICATIONS`, and `REQUEST_INSTALL_PACKAGES`. Their user-visible purpose and necessity must be documented in the final privacy/permission review.
 - The risk preference previously defaulted to enabled despite there being no authorized risk dataset. The preparation branch now hard-gates the risk-warning setting off, disables the UI switch, and adds regression tests until an authorized dataset is available.
 - The overlay diagnostics currently persist aggregate counters, event types, and only explicitly supported phone-related package names locally; unsupported application package names are discarded. They intentionally do not persist phone-number text, contact names, or screen contents. The export/report path must still be reviewed before release.
@@ -102,12 +102,12 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 
 ## Current blockers
 
-1. Source-level review of permissions, exported components, accessibility event handling, diagnostics export, and update URL validation is incomplete.
+1. Source-level review of permissions, exported components, broad SystemUI accessibility window handling, diagnostics export, and update URL validation is incomplete.
 2. Real-device acceptance on SM-F731N has not been recorded for the current candidate.
 3. The Samsung native dialer/phone-settings integration probe result is still required before making any system-integration claim.
 4. Public hotline records cover only a small, explicit set of published customer-service numbers.
 5. No authorized bulk scam/spam risk-number dataset or redistribution license has been established.
-6. Privacy notice, backup decision, and final permission/exported-component review must be completed before public stable distribution.
+6. Privacy notice and final permission/exported-component review must be completed before public stable distribution. Backup inclusion/exclusion rules are now implemented but still require CI validation.
 
 ## Candidate test record
 
