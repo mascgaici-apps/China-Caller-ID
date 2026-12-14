@@ -20,7 +20,6 @@ class CallerRegionOverlayDiagnosticsTest {
         CallerRegionOverlayDiagnostics.recordEvent(
             context,
             eventType = 32,
-            packageName = "com.example.privateapp",
             supported = false
         )
 
@@ -37,7 +36,6 @@ class CallerRegionOverlayDiagnosticsTest {
         CallerRegionOverlayDiagnostics.recordEvent(
             context,
             eventType = 32,
-            packageName = "com.samsung.android.dialer",
             supported = true
         )
 
