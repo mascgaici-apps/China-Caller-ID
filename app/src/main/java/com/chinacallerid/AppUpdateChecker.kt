@@ -10,6 +10,7 @@ internal data class GithubAppRelease(
     val title: String,
     val notes: String,
     val apkUrl: String,
+    val apkSha256: String,
     val releaseUrl: String
 )
 
@@ -53,11 +54,16 @@ internal object AppUpdateChecker {
         val assets = release.optJSONArray("assets")
             ?: throw IllegalArgumentException("Release 没有 APK 附件")
         var apkUrl: String? = null
+        var apkSha256: String? = null
         for (index in 0 until assets.length()) {
             val asset = assets.optJSONObject(index) ?: continue
             if (asset.optString("name") != APK_ASSET_NAME) continue
             val candidate = asset.optString("browser_download_url")
             val uri = runCatching { URI(candidate) }.getOrNull() ?: continue
+            val digest = asset.optString("digest")
+                .removePrefix("sha256:")
+                .takeIf { it.matches(SHA256_HEX) }
+                ?: continue
             if (uri.scheme == "https" &&
                 uri.host == "github.com" &&
                 uri.port == -1 &&
@@ -69,11 +75,14 @@ internal object AppUpdateChecker {
                 asset.optLong("size", 0L) > 0L
             ) {
                 apkUrl = candidate
+                apkSha256 = digest.lowercase()
                 break
             }
         }
         val downloadUrl = apkUrl
             ?: throw IllegalArgumentException("Release 缺少有效的正式 APK 附件")
+        val expectedSha256 = apkSha256
+            ?: throw IllegalArgumentException("Release 缺少有效的 APK SHA-256 摘要")
         val releaseUrl = release.optString("html_url")
         val releaseUri = runCatching { URI(releaseUrl) }.getOrNull()
         require(
@@ -90,6 +99,7 @@ internal object AppUpdateChecker {
             title = release.optString("name").ifBlank { "China Caller ID $version" },
             notes = release.optString("body").take(12_000),
             apkUrl = downloadUrl,
+            apkSha256 = expectedSha256,
             releaseUrl = releaseUrl
         )
     }
@@ -112,4 +122,5 @@ internal object AppUpdateChecker {
     }
 
     private val VERSION_TAG = Regex("^v?(\\d+(?:\\.\\d+){1,3})$")
+    private val SHA256_HEX = Regex("^[0-9a-fA-F]{64}$")
 }
