@@ -95,6 +95,21 @@ class CallerIdentityResolverTest {
         assertNull(CallerIdentityDirectory.resolve("13800138000", CallerIdentityPreferences()))
     }
 
+
+    @Test fun curatedHotlineRecordsExpireAfterOneYearWithoutReverification() {
+        assertEquals(
+            true,
+            CallerIdentityDirectory.records.all { it.expiresOn == today.plusDays(365) }
+        )
+        assertNull(
+            CallerIdentityDirectory.resolve(
+                "95338",
+                CallerIdentityPreferences(),
+                today.plusDays(366)
+            )
+        )
+    }
+
     @Test fun verifiedOrganizationNeedsMinimumConfidence() {
         val result = CallerIdentityResolver.resolve(
             "4001234567",
