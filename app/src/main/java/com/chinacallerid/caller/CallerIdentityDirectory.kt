@@ -125,3 +125,38 @@ object CallerIdentityResolver {
         CallerIdentityCategory.RISK_WARNING -> 0
     }
 }
+
+
+/**
+ * Small, explicitly curated offline seed directory.
+ * Exact service hotlines only; no mobile-prefix identity inference.
+ */
+object CallerIdentityDirectory {
+    private val verifiedOn = LocalDate.of(2026, 12, 14)
+    val records: List<CallerIdentityRecord> = listOf(
+        service("10086", "中国移动客服", CallerIdentityCategory.TELECOM_OPERATOR, "工信系统办事指南", "https://tjca.miit.gov.cn/bsfw/bszn/art/2026/art_4cdc69ee883e409990033d44b49e0fab.html"),
+        service("10010", "中国联通客服", CallerIdentityCategory.TELECOM_OPERATOR, "工信系统办事指南", "https://tjca.miit.gov.cn/bsfw/bszn/art/2026/art_4cdc69ee883e409990033d44b49e0fab.html"),
+        service("10000", "中国电信客服", CallerIdentityCategory.TELECOM_OPERATOR, "工信系统办事指南", "https://tjca.miit.gov.cn/bsfw/bszn/art/2026/art_4cdc69ee883e409990033d44b49e0fab.html"),
+        service("10099", "中国广电客服", CallerIdentityCategory.TELECOM_OPERATOR, "工信系统办事指南", "https://ynca.miit.gov.cn/bsfw/bszn/art/2026/art_692b2bbf49ea4a93bb7e7a9c313ab351.html"),
+        service("95338", "顺丰速运", CallerIdentityCategory.COURIER, "上海市政府快递服务指南", "https://english.shanghai.gov.cn/en-Individuals-DailyLife-HomeServices/20260813/cbbbbc32668144818eb7b4a6cf39716c.html"),
+        service("950616", "京东物流", CallerIdentityCategory.COURIER, "上海市政府快递服务指南", "https://english.shanghai.gov.cn/en-Individuals-DailyLife-HomeServices/20260813/cbbbbc32668144818eb7b4a6cf39716c.html"),
+        service("11183", "中国邮政 EMS", CallerIdentityCategory.COURIER, "上海市政府快递服务指南", "https://english.shanghai.gov.cn/en-Individuals-DailyLife-HomeServices/20260813/cbbbbc32668144818eb7b4a6cf39716c.html"),
+        service("11185", "中国邮政", CallerIdentityCategory.COURIER, "上海市政府快递服务指南", "https://english.shanghai.gov.cn/en-Individuals-DailyLife-HomeServices/20260813/cbbbbc32668144818eb7b4a6cf39716c.html"),
+        service("95311", "中通快递", CallerIdentityCategory.COURIER, "上海市政府快递服务指南", "https://english.shanghai.gov.cn/en-Individuals-DailyLife-HomeServices/20260813/cbbbbc32668144818eb7b4a6cf39716c.html"),
+        service("95554", "圆通速递", CallerIdentityCategory.COURIER, "上海市政府快递服务指南", "https://english.shanghai.gov.cn/en-Individuals-DailyLife-HomeServices/20260813/cbbbbc32668144818eb7b4a6cf39716c.html"),
+        service("95543", "申通快递", CallerIdentityCategory.COURIER, "上海市政府快递服务指南", "https://english.shanghai.gov.cn/en-Individuals-DailyLife-HomeServices/20260813/cbbbbc32668144818eb7b4a6cf39716c.html"),
+        service("95546", "韵达快递", CallerIdentityCategory.COURIER, "上海市政府快递服务指南", "https://english.shanghai.gov.cn/en-Individuals-DailyLife-HomeServices/20260813/cbbbbc32668144818eb7b4a6cf39716c.html"),
+        service("95353", "德邦快递", CallerIdentityCategory.COURIER, "上海市政府快递服务指南", "https://english.shanghai.gov.cn/en-Individuals-DailyLife-HomeServices/20260813/cbbbbc32668144818eb7b4a6cf39716c.html"),
+        service("956025", "极兔速递", CallerIdentityCategory.COURIER, "四川省邮政管理局寄递企业热线", "https://sc.spb.gov.cn/scsyzglj/c100057/c100058/202607/184f732084e34f87b1d5d3e4d8be4246.shtml"),
+        service("956160", "菜鸟速递", CallerIdentityCategory.COURIER, "四川省邮政管理局寄递企业热线", "https://sc.spb.gov.cn/scsyzglj/c100057/c100058/202607/184f732084e34f87b1d5d3e4d8be4246.shtml")
+    )
+
+    private fun service(number: String, name: String, category: CallerIdentityCategory, sourceName: String, reference: String) =
+        CallerIdentityRecord(number, name, category, CallerIdentityTrust.VERIFIED_SOURCE, 100,
+            CallerIdentitySource(sourceName, reference, verifiedOn))
+
+    fun resolve(number: String, preferences: CallerIdentityPreferences): CallerIdentityLabel? =
+        CallerIdentityResolver.resolve(number, records, preferences, verifiedOn)
+
+    fun isKnownServiceNumber(number: String): Boolean = records.any { it.number == number }
+}
