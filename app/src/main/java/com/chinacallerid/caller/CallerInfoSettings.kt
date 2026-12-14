@@ -37,6 +37,9 @@ object CallerInfoSettings {
     private fun update(context: Context, key: String, value: Boolean) {
         val app = context.applicationContext
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(key, value).apply()
+        if (key == KEY_REGION && !value) {
+            CallerRegionNotification.cancelCurrent(app)
+        }
         app.sendBroadcast(Intent(OverlayDisplaySettings.ACTION_CHANGED).setPackage(app.packageName))
     }
 }
