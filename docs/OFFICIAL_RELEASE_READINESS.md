@@ -5,12 +5,15 @@ This document is the release gate for the first public/stable release. A green C
 ## Current baseline (2026-12-14)
 
 - Application ID: `com.chinacallerid`
-- Last signed test baseline: `0.5.1` / `versionCode 15`
-- Release-preparation branch: `chore/official-release-prep`; its hardening changes have not yet passed CI or produced a new APK.
-- Existing organization signing certificate must remain unchanged.
-- Feature PR #2 remains Draft and must not be merged as a release decision.
-- The 0.5.1 baseline passed unit tests, lint, release assembly, signing-certificate verification, and package/version identity checks in CI run `49202970755`.
-- No target-device acceptance result has yet been recorded for this baseline.
+- Preparation build metadata: `0.5.1` / `versionCode 15` (unchanged; this is a hardening test build, not a new public version).
+- Release-preparation branch: `chore/official-release-prep`.
+- Preparation source commit: `5022c438727f9e202111888ff620d86f73da32f3`.
+- CI run: `49210984544` — all steps passed, including Debug/Release unit tests, Debug/Release lint, debug validation build, signed release assembly, certificate SHA-256 check, and package/version identity check.
+- Signed test artifact ID: `16716153297`; artifact name: `signed-test-apk`; artifact ZIP SHA-256: `56d0574affda6d66d35337667c2bc331087f8d5d6612fdffe3b7c268d7e5a158`.
+- Extracted APK SHA-256: `d80a7e8d5bc797173c9f33be79c7aebad50f4baea815fda7b114d98a58678798`.
+- Existing organization signing certificate must remain unchanged; CI verified the APK certificate against `signing/release-certificate.sha256`.
+- Feature PR #2 and release-preparation PR #5 remain Draft. Neither is approved for merge or publication.
+- No target-device acceptance result has yet been recorded for this candidate.
 - The current exact-match identity seed contains 4 telecom and 11 courier/postal public hotlines. It is not a caller-authentication mechanism.
 - No licensed/authorized bulk scam or nuisance-number dataset has been approved. Verified-risk warnings remain unavailable.
 
@@ -18,7 +21,7 @@ This document is the release gate for the first public/stable release. A green C
 
 1. Never change the application ID or signing certificate for an in-place update.
 2. Never publish a debug APK or a test artifact as a stable release.
-3. Every release increments both `versionCode` and `versionName`; version codes are strictly monotonic.
+3. Every public release increments both `versionCode` and `versionName`; version codes are strictly monotonic.
 4. Do not merge or publish until the owner explicitly approves the tested candidate.
 5. Keep private signing material in GitHub Actions secrets only. Never place keystores, passwords, private keys, or signing logs in the repository or public artifacts.
 6. CI success proves reproducible build/test/signature checks only; it does not prove Samsung firmware compatibility.
@@ -28,15 +31,14 @@ This document is the release gate for the first public/stable release. A green C
 
 ### A. Source and build integrity
 
+- [x] Unit tests pass for Debug and Release variants in CI run `49210984544`.
+- [x] Lint passes for Debug and Release variants in CI run `49210984544`.
+- [x] Release APK builds with the organization signing key.
+- [x] APK signature certificate SHA-256 matches `signing/release-certificate.sha256` in CI.
+- [x] APK package is `com.chinacallerid`; version metadata is `0.5.1` / `15`.
+- [x] CI artifact and extracted APK SHA-256 values recorded above.
 - [ ] Review all changes in the release candidate PR; no unrelated feature or generated binary changes.
 - [ ] Confirm the workflow builds the pinned source revision and the release artifact comes from that same revision.
-- [ ] Unit tests pass for Debug and Release variants.
-- [ ] Lint passes for Debug and Release variants.
-- [ ] Release APK builds with the organization signing key.
-- [ ] APK signature certificate SHA-256 equals `signing/release-certificate.sha256`.
-- [ ] APK package is exactly `com.chinacallerid`.
-- [ ] APK `versionName` and `versionCode` match the reviewed release metadata.
-- [ ] Record artifact SHA-256 and CI run/artifact identifiers in the release notes or release record.
 - [ ] Confirm no debug-only suffix, test endpoint, placeholder, or diagnostic-only behavior is present in the release variant.
 
 ### B. Privacy, security, and permissions
@@ -93,10 +95,11 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 - The manifest requests `INTERNET`, `READ_PHONE_STATE`, `POST_NOTIFICATIONS`, and `REQUEST_INSTALL_PACKAGES`. Their user-visible purpose and necessity must be documented in the final privacy/permission review.
 - The risk preference previously defaulted to enabled despite there being no authorized risk dataset. The preparation branch now hard-gates the risk-warning setting off, disables the UI switch, and adds regression tests until an authorized dataset is available.
 - The overlay diagnostics currently persist aggregate counters, event types, and supported package names locally; they intentionally do not persist phone-number text, contact names, or screen contents. The export/report path must still be reviewed before release.
+- The AccessibilityService XML declares view-content retrieval and interactive-window access, but disables gesture execution. The actual event handling and package filtering still require source-level review before release.
 
 ## Current blockers
 
-1. Release-preparation changes have not yet passed CI; no APK has been built from `chore/official-release-prep`.
+1. Source-level review of permissions, exported components, accessibility event handling, diagnostics export, and update URL validation is incomplete.
 2. Real-device acceptance on SM-F731N has not been recorded for the current candidate.
 3. The Samsung native dialer/phone-settings integration probe result is still required before making any system-integration claim.
 4. Public hotline records cover only a small, explicit set of published customer-service numbers.
@@ -107,12 +110,13 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 
 | Field | Value |
 |---|---|
-| Last signed test baseline | 0.5.1 / 15 |
-| Baseline source branch | `feature/official-release-identity-settings` |
-| Baseline source commit | `422ae047559e33782d9c7d66bbcde1ce2b411908` |
-| Baseline CI run | `49202970755` |
 | Preparation branch | `chore/official-release-prep` |
-| Preparation source commit | Pending CI |
+| Preparation source commit | `5022c438727f9e202111888ff620d86f73da32f3` |
+| Preparation CI run | `49210984544` (success) |
+| Preparation APK metadata | `0.5.1` / `15` |
+| Signed artifact ID | `16716153297` |
+| Artifact ZIP SHA-256 | `56d0574affda6d66d35337667c2bc331087f8d5d6612fdffe3b7c268d7e5a158` |
+| APK SHA-256 | `d80a7e8d5bc797173c9f33be79c7aebad50f4baea815fda7b114d98a58678798` |
 | Device acceptance | Pending |
 | Owner approval | Pending |
 | Stable publication | Not authorized |
