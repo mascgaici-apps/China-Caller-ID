@@ -5,7 +5,7 @@ package com.chinacallerid.caller
  * customer-service short code. Arbitrary short numbers are never accepted.
  */
 object PhoneNumberTextMatcher {
-    private val tokenPattern = Regex("""(?<![A-Za-z0-9])\\+?[0-9][0-9+().\\s\\u00A0\\u2000-\\u200A\\u202F\\u205F\\u3000\\-\\u2010-\\u2015\\u2212\\uFF0D]{5,22}[0-9](?![A-Za-z0-9])""")
+    private val tokenPattern = Regex("""(?<![A-Za-z0-9])\+?[0-9][0-9+().\s\u00A0\u2000-\u200A\u202F\u205F\u3000\-\u2010-\u2015\u2212\uFF0D]{5,22}[0-9](?![A-Za-z0-9])""")
     private val serviceCodePattern = Regex("""(?<![0-9])(?:10086|10010|10000|10099|95338|950616|11183|11185|95311|95554|95543|95546|95353|956025|956160)(?![0-9])""")
 
     fun extractMainlandMobileNumbers(text: String?): List<String> {
