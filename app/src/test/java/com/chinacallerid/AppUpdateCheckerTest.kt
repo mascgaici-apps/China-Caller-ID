@@ -96,6 +96,21 @@ class AppUpdateCheckerTest {
         )
     }
 
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsReleaseWithoutApkDigest() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace("\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",", "")
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsMalformedApkDigest() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace("\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"", "\"digest\":\"md5:abcd\"")
+        )
+    }
+
     private fun releaseJson(): String = """
         {
           "tag_name":"v0.3.0",
