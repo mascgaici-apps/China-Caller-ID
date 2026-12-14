@@ -152,11 +152,22 @@ object CallerIdentityDirectory {
     )
 
     private fun service(number: String, name: String, category: CallerIdentityCategory, sourceName: String, reference: String) =
-        CallerIdentityRecord(number, name, category, CallerIdentityTrust.VERIFIED_SOURCE, 100,
-            CallerIdentitySource(sourceName, reference, verifiedOn))
+        CallerIdentityRecord(
+            number = number,
+            displayName = name,
+            category = category,
+            trust = CallerIdentityTrust.VERIFIED_SOURCE,
+            confidence = 100,
+            source = CallerIdentitySource(sourceName, reference, verifiedOn),
+            expiresOn = verifiedOn.plusDays(365)
+        )
 
-    fun resolve(number: String, preferences: CallerIdentityPreferences): CallerIdentityLabel? =
-        CallerIdentityResolver.resolve(number, records, preferences, verifiedOn)
+    fun resolve(
+        number: String,
+        preferences: CallerIdentityPreferences,
+        on: LocalDate = LocalDate.now()
+    ): CallerIdentityLabel? =
+        CallerIdentityResolver.resolve(number, records, preferences, on)
 
     fun isKnownServiceNumber(number: String): Boolean = records.any { it.number == number }
 }
