@@ -129,15 +129,15 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
           AAPT="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt"
           SIGNATURE_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
-          printf '%s\\n' "$SIGNATURE_OUTPUT"
-          EXPECTED_CERT="$(tr -d '\\r\\n' < signing/release-certificate.sha256)"
+          printf '%s\n' "$SIGNATURE_OUTPUT"
+          EXPECTED_CERT="$(tr -d '\r\n' < signing/release-certificate.sha256)"
           ACTUAL_CERT="$(awk '/certificate SHA-256 digest:/ {print $NF; exit}' <<< "$SIGNATURE_OUTPUT")"
           if [ -z "$EXPECTED_CERT" ] || [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
             echo "::error::Release APK certificate does not match the organization certificate recorded from CoverOS"
             exit 1
           fi
-          EXPECTED_VERSION_CODE="$(sed -n 's/.*versionCode = \\([0-9][0-9]*\\).*/\\1/p' app/build.gradle.kts | head -n1)"
-          EXPECTED_VERSION_NAME="$(sed -n 's/.*versionName = "\\([^"]*\\)".*/\\1/p' app/build.gradle.kts | head -n1)"
+          EXPECTED_VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n1)"
+          EXPECTED_VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
           test -n "$EXPECTED_VERSION_CODE"
           test -n "$EXPECTED_VERSION_NAME"
           BADGING="$("$AAPT" dump badging "$APK")"
