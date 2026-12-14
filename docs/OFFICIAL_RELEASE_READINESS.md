@@ -45,14 +45,14 @@ This document is the release gate for the first public/stable release. A green C
 
 ### B. Privacy, security, and permissions
 
-- [ ] Review every manifest permission and exported component; each must have a documented purpose and minimum required exposure.
+- [x] Source review: launcher activity is the only exported activity; update receivers are not exported; CallScreeningService and AccessibilityService are exported only behind their Android binding permissions; Quick Settings tile is protected by `BIND_QUICK_SETTINGS_TILE`. Manifest permissions have documented purposes. Device/OS behavior and final owner review remain pending.
 - [ ] Review AccessibilityService scope and package allowlist. No global screen scraping, gesture capability, or unrelated app traversal.
 - [ ] Verify phone numbers, contacts, call logs, accessibility text, and SIM identifiers are not uploaded or written to logs.
-- [ ] Verify diagnostics are privacy-safe and user-initiated; redact personal data from exported reports.
+- [x] Diagnostics persist aggregate counters, event types, and timestamps only; no package names, phone numbers, contact names, or screen text are included in the report. Sharing is user initiated. Regression test verifies legacy package field removal.
 - [x] Backup policy is explicit: retain user display preferences, exclude aggregate accessibility diagnostics and transient updater state from cloud/device-transfer backups, and exclude the regenerable bundled caller-region database. Legacy and Android 12+ rules are both present; `allowBackup` remains enabled so user settings can migrate.
 - [ ] Review update download URL validation, APK handoff, receiver export state, and Android's user-confirmed install flow.
 - [ ] Verify no silent install, automatic call rejection, automatic answering, or unexpected default-dialer takeover.
-- [ ] Verify privacy notice, data retention, third-party data attribution, and support/contact information are included before public distribution.
+- [ ] Finalize privacy notice, retention language, third-party data attribution, and verified operator/support contact information before public distribution.
 
 ### C. Data quality and legal provenance
 
@@ -98,11 +98,11 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 - The risk preference previously defaulted to enabled despite there being no authorized risk dataset. The preparation branch now hard-gates the risk-warning setting off, disables the UI switch, and adds regression tests until an authorized dataset is available.
 - The overlay diagnostics now persist aggregate counters, event types, and timestamps only; no supported or unsupported application package names are retained. Each event also removes the legacy `last_event_package` preference left by older builds. The report explicitly states that it excludes phone numbers, contact names, SMS text, screen text, and app package names. Automated coverage verifies removal of a pre-existing legacy package field. The remaining review is to inspect the full diagnostic export path and confirm the UI disclosure matches the final APK.
 - The update flow now checks the GitHub asset SHA-256 metadata and verifies the downloaded APK bytes before handing the file to Android PackageInstaller. Android still enforces package signature continuity and user confirmation.
-- The AccessibilityService XML declares view-content retrieval and interactive-window access, but disables gesture execution. The actual event handling and package filtering still require source-level review before release.
+- The AccessibilityService XML declares view-content retrieval and interactive-window access, but disables gesture execution. Source review confirms root package filtering occurs before node-tree traversal; however SystemUI is intentionally allowlisted for Samsung lock-screen/cover-call compatibility and can expose unrelated SystemUI windows. Do not mark this gate complete until a safe window-type/call-state restriction is proven on target hardware.
 
 ## Current blockers
 
-1. Source-level review of permissions and exported components is partially complete. SystemUI remains in the accessibility package allowlist because Samsung may host locked/cover incoming-call UI there; the current service enumerates all accessible windows on all displays and then filters by package, so unrelated SystemUI surfaces may still be traversed. The in-app consent text and privacy draft now disclose this scope accurately. Do not narrow this blindly: first obtain Samsung lock-screen/cover-call window evidence, then add a tested window-type or call-state restriction. Diagnostic report text and legacy-field cleanup are implemented; complete the remaining export-path review and update URL validation.
+1. Source-level review of permissions and exported components is partially complete. SystemUI remains in the accessibility package allowlist because Samsung may host locked/cover incoming-call UI there; the current service enumerates all accessible windows on all displays and then filters by package, so unrelated SystemUI surfaces may still be traversed. The in-app consent text and privacy draft now disclose this scope accurately. Do not narrow this blindly: first obtain Samsung lock-screen/cover-call window evidence, then add a tested window-type or call-state restriction. Diagnostic report text and legacy-field cleanup are implemented; source review of export state and update validation is complete, while end-to-end device verification remains pending.
 2. Real-device acceptance on SM-F731N has not been recorded for the current candidate.
 3. The Samsung native dialer/phone-settings integration probe result is still required before making any system-integration claim.
 4. Public hotline records cover only a small, explicit set of published customer-service numbers.
