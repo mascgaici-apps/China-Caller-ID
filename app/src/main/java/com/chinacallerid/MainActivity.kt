@@ -571,6 +571,7 @@ class MainActivity : Activity() {
             getSharedPreferences(AppUpdateDownloadReceiver.PREFERENCES, MODE_PRIVATE)
                 .edit()
                 .putLong(AppUpdateDownloadReceiver.KEY_DOWNLOAD_ID, downloadId)
+                .putString(AppUpdateDownloadReceiver.KEY_EXPECTED_SHA256, release.apkSha256)
                 .apply()
         }.onSuccess {
             Toast.makeText(this, "已开始下载。下载完成后会自动打开 Android 系统安装确认界面。", Toast.LENGTH_LONG).show()
