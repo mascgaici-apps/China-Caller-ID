@@ -1,3 +1,10 @@
+## 0.5.1
+
+- Add an offline, provenance-backed seed directory for published mainland-China courier and telecom customer-service hotlines.
+- Recognize only exact curated hotline numbers in visible dialer text; arbitrary short codes remain unclassified.
+- Resolve verified organization labels before region labels, while preserving category preferences and exact-number matching.
+- Keep scam/spam warnings inactive until a traceable risk-number data source is available; never infer fraud from a number prefix.
+
 ## 0.4.0
 
 - Fix repeated call-log entries: identical phone numbers in separate rows now receive independent region labels, even when the dialer reuses the same accessibility view ID.
