@@ -22,7 +22,7 @@ internal object CallerRegionOverlayDiagnostics {
             .putLong("events_total", prefs.getLong("events_total", 0) + 1)
             .putLong(if (supported) "events_supported" else "events_other", prefs.getLong(if (supported) "events_supported" else "events_other", 0) + 1)
             .putInt("last_event_type", eventType)
-            .putString("last_event_package", packageName?.take(160).orEmpty())
+            .putString("last_event_package", if (supported) packageName?.take(160).orEmpty() else "")
             .putLong("last_event_at", System.currentTimeMillis())
             .apply()
     }
