@@ -129,8 +129,8 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
           AAPT="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt"
           SIGNATURE_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH")"
-          printf '%s\\n' "$SIGNATURE_OUTPUT"
-          EXPECTED_CERT="$(tr -d '\\r\\n' < signing/release-certificate.sha256)"
+          printf '%s\n' "$SIGNATURE_OUTPUT"
+          EXPECTED_CERT="$(tr -d '\r\n' < signing/release-certificate.sha256)"
           ACTUAL_CERT="$(awk '/certificate SHA-256 digest:/ {print $NF; exit}' <<< "$SIGNATURE_OUTPUT")"
           if [ -z "$EXPECTED_CERT" ] || [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
             echo "::error::APK certificate does not match the established organization signing certificate."
