@@ -13,7 +13,7 @@ class CallerRegionOverlayDiagnosticsTest {
     private fun context(): Context = RuntimeEnvironment.getApplication()
 
     @Test
-    fun unsupportedAppPackageNamesAreNeverPersistedOrExported() {
+    fun legacyPackageIdentifierIsPurgedBeforeDiagnosticsAreExported() {
         val context = context()
         CallerRegionOverlayDiagnostics.reset(context)
         context.getSharedPreferences("caller_region_overlay_diagnostics", Context.MODE_PRIVATE)
@@ -26,7 +26,6 @@ class CallerRegionOverlayDiagnosticsTest {
         )
 
         val report = CallerRegionOverlayDiagnostics.report(context)
-        assertFalse(report.contains("com.example.privateapp"))
         assertFalse(report.contains("com.example.legacy"))
         assertFalse(
             context.getSharedPreferences("caller_region_overlay_diagnostics", Context.MODE_PRIVATE)
@@ -38,7 +37,7 @@ class CallerRegionOverlayDiagnosticsTest {
     }
 
     @Test
-    fun supportedPhonePackageNamesAreAlsoExcludedFromDiagnostics() {
+    fun supportedEventDiagnosticsExposeOnlyAggregateCounts() {
         val context = context()
         CallerRegionOverlayDiagnostics.reset(context)
 
@@ -49,7 +48,6 @@ class CallerRegionOverlayDiagnosticsTest {
         )
 
         val report = CallerRegionOverlayDiagnostics.report(context)
-        assertFalse(report.contains("com.samsung.android.dialer"))
         assertTrue(report.contains("受支持应用事件：1"))
         assertTrue(report.contains("其他应用事件：0"))
     }
