@@ -67,6 +67,7 @@ class CallerRegionOverlayService : AccessibilityService() {
     private var displaySettingReceiverRegistered = false
     private val displaySettingReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: android.content.Intent?) {
+            regionLabelCache.clear()
             if (OverlayDisplaySettings.isEnabled(this@CallerRegionOverlayService)) {
                 scheduleScan()
             } else {
@@ -264,16 +265,20 @@ class CallerRegionOverlayService : AccessibilityService() {
                 val results = ArrayList<OverlayResult>(candidates.size)
                 for (item in candidates) {
                     if (Thread.currentThread().isInterrupted || destroyed) return@submit
-                    val label = if (!CallerInfoSettings.showRegion(applicationContext)) {
-                        null
-                    } else {
-                        regionLabelCache.computeIfAbsent(item.number) { number ->
-                            runCatching {
-                                val mobileRegion = CallerRegionDatabase.getInstance(applicationContext).lookup(number)
-                                mobileRegion?.displayName()
-                                    ?: LandlineAreaCodeLookup.lookup(applicationContext, number)
-                            }.getOrNull()
-                        }
+                    val label = regionLabelCache.computeIfAbsent(item.number) { number ->
+                        runCatching {
+                            when (val identity = CallerIdentityDirectory.resolve(
+                                number, CallerInfoSettings.identityPreferences(applicationContext)
+                            )) {
+                                is CallerIdentityLabel.Risk -> "风险提示：${identity.text}"
+                                is CallerIdentityLabel.Organization -> identity.text
+                                null -> if (CallerInfoSettings.showRegion(applicationContext)) {
+                                    val mobileRegion = CallerRegionDatabase.getInstance(applicationContext).lookup(number)
+                                    mobileRegion?.displayName()
+                                        ?: LandlineAreaCodeLookup.lookup(applicationContext, number)
+                                } else null
+                            }
+                        }.getOrNull()
                     }
                     CallerRegionOverlayDiagnostics.recordLookup(applicationContext, label != null)
                     if (label == null) continue
