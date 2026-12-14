@@ -80,7 +80,7 @@ internal object CallerRegionOverlayDiagnostics {
             appendLine("悬浮层新增：${count("overlay_added")}；位置更新：${count("overlay_updated")}")
             appendLine("新增失败：${count("overlay_add_failed")}；更新失败：${count("overlay_update_failed")}；安全位置拒绝：${count("overlay_placement_rejected")}")
             appendLine("无障碍事件总数：${count("events_total")}；支持包事件：${count("events_supported")}；其他包事件：${count("events_other")}")
-            appendLine("最近事件类型：${p.getInt(\"last_event_type\", 0)}")
+            appendLine("最近事件类型：${p.getInt("last_event_type", 0)}")
             appendLine("最近事件时间：${time("last_event_at")}")
             appendLine()
             append("隐私说明：报告不包含电话号码、联系人姓名、短信内容或屏幕文字。")
