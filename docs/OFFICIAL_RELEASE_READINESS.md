@@ -94,20 +94,20 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 ## Audit findings and safeguards
 
 - The manifest retains `android:allowBackup="true"` to preserve user preference migration. `@xml/backup_rules` and `@xml/data_extraction_rules` exclude `caller_region_overlay_diagnostics.xml`, `caller_id_update.xml`, and the regenerable `caller_regions.db` from legacy, cloud, and device-transfer backups. The app preference files `caller_info_preferences.xml` and `overlay_display.xml` remain eligible for migration.
-- The manifest requests `INTERNET`, `READ_PHONE_STATE`, `POST_NOTIFICATIONS`, and `REQUEST_INSTALL_PACKAGES`. Their user-visible purpose and necessity must be documented in the final privacy/permission review.
+- The manifest requests `INTERNET`, `READ_PHONE_STATE`, `POST_NOTIFICATIONS`, and `REQUEST_INSTALL_PACKAGES`. Their purposes are documented in the privacy draft; final necessity and UI disclosure still require owner review.
 - The risk preference previously defaulted to enabled despite there being no authorized risk dataset. The preparation branch now hard-gates the risk-warning setting off, disables the UI switch, and adds regression tests until an authorized dataset is available.
-- The overlay diagnostics currently persist aggregate counters, event types, and only explicitly supported phone-related package names locally; unsupported application package names are discarded. They intentionally do not persist phone-number text, contact names, or screen contents. The export/report path must still be reviewed before release.
+- The overlay diagnostics now persist aggregate counters, event types, and timestamps only; no supported or unsupported application package names are retained. Each event also removes the legacy `last_event_package` preference left by older builds. The report explicitly states that it excludes phone numbers, contact names, SMS text, screen text, and app package names. Automated coverage verifies removal of a pre-existing legacy package field. The remaining review is to inspect the full diagnostic export path and confirm the UI disclosure matches the final APK.
 - The update flow now checks the GitHub asset SHA-256 metadata and verifies the downloaded APK bytes before handing the file to Android PackageInstaller. Android still enforces package signature continuity and user confirmation.
 - The AccessibilityService XML declares view-content retrieval and interactive-window access, but disables gesture execution. The actual event handling and package filtering still require source-level review before release.
 
 ## Current blockers
 
-1. Source-level review of permissions, exported components, broad SystemUI accessibility window handling, diagnostics export, and update URL validation is incomplete.
+1. Source-level review of permissions and exported components is partially complete. SystemUI remains in the accessibility package allowlist because Samsung may host locked/cover incoming-call UI there; the current service enumerates all accessible windows on all displays and then filters by package, so unrelated SystemUI surfaces may still be traversed. Do not narrow this blindly: first obtain Samsung lock-screen/cover-call window evidence, then add a tested window-type or call-state restriction. Diagnostic report text and legacy-field cleanup are implemented; complete the remaining export-path review and update URL validation.
 2. Real-device acceptance on SM-F731N has not been recorded for the current candidate.
 3. The Samsung native dialer/phone-settings integration probe result is still required before making any system-integration claim.
 4. Public hotline records cover only a small, explicit set of published customer-service numbers.
 5. No authorized bulk scam/spam risk-number dataset or redistribution license has been established.
-6. Privacy notice and final permission/exported-component review must be completed before public stable distribution. Backup inclusion/exclusion rules are now implemented but still require CI validation.
+6. Privacy notice and final permission/exported-component review must be completed before public stable distribution. Backup inclusion/exclusion rules are implemented and passed Android CI run `49215623345`; retain the device-transfer and preference-migration acceptance check.
 
 ## Candidate test record
 
