@@ -264,12 +264,16 @@ class CallerRegionOverlayService : AccessibilityService() {
                 val results = ArrayList<OverlayResult>(candidates.size)
                 for (item in candidates) {
                     if (Thread.currentThread().isInterrupted || destroyed) return@submit
-                    val label = regionLabelCache.computeIfAbsent(item.number) { number ->
-                        runCatching {
-                            val mobileRegion = CallerRegionDatabase.getInstance(applicationContext).lookup(number)
-                            mobileRegion?.displayName()
-                                ?: LandlineAreaCodeLookup.lookup(applicationContext, number)
-                        }.getOrNull()
+                    val label = if (!CallerInfoSettings.showRegion(applicationContext)) {
+                        null
+                    } else {
+                        regionLabelCache.computeIfAbsent(item.number) { number ->
+                            runCatching {
+                                val mobileRegion = CallerRegionDatabase.getInstance(applicationContext).lookup(number)
+                                mobileRegion?.displayName()
+                                    ?: LandlineAreaCodeLookup.lookup(applicationContext, number)
+                            }.getOrNull()
+                        }
                     }
                     CallerRegionOverlayDiagnostics.recordLookup(applicationContext, label != null)
                     if (label == null) continue
