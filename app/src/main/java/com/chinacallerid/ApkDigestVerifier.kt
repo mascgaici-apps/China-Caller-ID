@@ -16,7 +16,7 @@ internal object ApkDigestVerifier {
             if (count < 0) break
             if (count > 0) digest.update(buffer, 0, count)
         }
-        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        val actual = digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
         if (!MessageDigest.isEqual(
                 actual.toByteArray(Charsets.US_ASCII),
                 expectedSha256.toByteArray(Charsets.US_ASCII)
