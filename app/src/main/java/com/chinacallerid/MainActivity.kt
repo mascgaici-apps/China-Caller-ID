@@ -196,6 +196,22 @@ class MainActivity : Activity() {
             "查看设备网络信息、识别链路状态和可选的来电通知辅助。"
         )
         toolsSection.addView(actionButton("授权网络诊断与通知权限") { requestAppPermissions() }, matchWidth())
+        toolsSection.addView(actionButton("探测三星原生通话设置接口") {
+            val diagnostic = com.chinacallerid.caller.SamsungPhoneIntegrationProbe.inspect(this@MainActivity)
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("三星电话接口探测")
+                .setMessage(diagnostic)
+                .setPositiveButton("知道了", null)
+                .setNeutralButton("分享结果") { _, _ ->
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "三星电话设置接口探测")
+                        putExtra(Intent.EXTRA_TEXT, diagnostic)
+                    }
+                    startActivity(Intent.createChooser(send, "分享接口探测结果"))
+                }
+                .show()
+        }, matchWidth())
         toolsSection.addView(actionButton("刷新设备与网络诊断") { refreshReport() }, matchWidth())
         toolsSection.addView(actionButton("查看归属地识别诊断") {
             AlertDialog.Builder(this@MainActivity)
