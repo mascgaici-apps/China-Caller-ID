@@ -12,17 +12,26 @@ object CallerInfoSettings {
     private const val KEY_TELECOM = "show_telecom"
     private const val KEY_RISK = "show_risk"
 
+    // Keep verified-risk warnings unavailable until an authorized, traceable
+    // dataset with expiry and revocation handling is bundled.
+    private const val VERIFIED_RISK_DATA_AVAILABLE = false
+
     fun showRegion(context: Context): Boolean = store(context).getBoolean(KEY_REGION, true)
     fun showEnterprise(context: Context): Boolean = store(context).getBoolean(KEY_ENTERPRISE, true)
     fun showCourier(context: Context): Boolean = store(context).getBoolean(KEY_COURIER, true)
     fun showTelecom(context: Context): Boolean = store(context).getBoolean(KEY_TELECOM, true)
-    fun showRisk(context: Context): Boolean = store(context).getBoolean(KEY_RISK, true)
+    fun showRisk(context: Context): Boolean =
+        VERIFIED_RISK_DATA_AVAILABLE && store(context).getBoolean(KEY_RISK, false)
 
     fun setRegion(context: Context, value: Boolean) = update(context, KEY_REGION, value)
     fun setEnterprise(context: Context, value: Boolean) = update(context, KEY_ENTERPRISE, value)
     fun setCourier(context: Context, value: Boolean) = update(context, KEY_COURIER, value)
     fun setTelecom(context: Context, value: Boolean) = update(context, KEY_TELECOM, value)
-    fun setRisk(context: Context, value: Boolean) = update(context, KEY_RISK, value)
+    fun setRisk(context: Context, value: Boolean) {
+        if (VERIFIED_RISK_DATA_AVAILABLE) update(context, KEY_RISK, value)
+    }
+
+    fun isVerifiedRiskDataAvailable(): Boolean = VERIFIED_RISK_DATA_AVAILABLE
 
     fun identityPreferences(context: Context) = CallerIdentityPreferences(
         showEnterprise = showEnterprise(context),

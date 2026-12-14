@@ -61,7 +61,17 @@ class CallSettingsActivity : Activity() {
         addSwitch(card, "显示运营商身份", "仅显示已核验的移动、联通、电信等服务号码身份。", CallerInfoSettings.showTelecom(this)) {
             CallerInfoSettings.setTelecom(this, it)
         }
-        addSwitch(card, "显示风险提示", "只显示达到严格核验标准的风险提示；社区举报不会单独触发确认警告。", CallerInfoSettings.showRisk(this)) {
+        addSwitch(
+            card,
+            "显示风险提示",
+            if (CallerInfoSettings.isVerifiedRiskDataAvailable()) {
+                "仅显示有授权来源、仍在有效期内且达到严格核验标准的风险记录。"
+            } else {
+                "暂不可用：尚未接入具有明确授权、有效期和撤销机制的风险号码数据。"
+            },
+            CallerInfoSettings.showRisk(this),
+            enabled = CallerInfoSettings.isVerifiedRiskDataAvailable()
+        ) {
             CallerInfoSettings.setRisk(this, it)
         }
         content.addView(card, LinearLayout.LayoutParams(
@@ -69,7 +79,7 @@ class CallSettingsActivity : Activity() {
         ))
 
         content.addView(TextView(this).apply {
-            text = "身份标签说明：身份数据库正在按来源授权和准确性要求建设。在可靠号码记录接入前，不会猜测企业名称，也不会把号码前缀当作诈骗证据。"
+            text = "身份标签说明：身份数据库正在按来源授权和准确性要求建设。在可靠号码记录接入前，不会猜测企业名称，也不会把号码前缀当作诈骗证据。用户反馈不会单独升级为已确认诈骗。"
             textSize = 12f
             setTextColor(Color.rgb(105, 117, 136))
             setPadding(dp(4), dp(14), dp(4), 0)
@@ -87,6 +97,7 @@ class CallSettingsActivity : Activity() {
         title: String,
         description: String,
         checked: Boolean,
+        enabled: Boolean = true,
         onChanged: (Boolean) -> Unit
     ) {
         val row = LinearLayout(this).apply {
@@ -98,6 +109,7 @@ class CallSettingsActivity : Activity() {
             textSize = 15f
             setTextColor(Color.rgb(35, 49, 70))
             isChecked = checked
+            isEnabled = enabled
             setOnCheckedChangeListener { _, value -> onChanged(value) }
         }
         row.addView(toggle, LinearLayout.LayoutParams(

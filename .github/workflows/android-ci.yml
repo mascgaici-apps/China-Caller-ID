@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: [ main, develop, feature/visible-caller-region-overlay, feature/official-release-identity-settings ]
+    branches: [ main, develop, feature/visible-caller-region-overlay, feature/official-release-identity-settings, chore/official-release-prep ]
   pull_request:
     branches: [ main, develop ]
   workflow_dispatch:
@@ -24,6 +24,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Validate GitHub Actions workflow syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACTIONLINT_VERSION="1.7.7"
+          curl --fail --silent --show-error --location \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" .github/workflows/*.yml
       - name: Unit tests (retry transient Robolectric artifact download failures)
         shell: bash
         run: |
@@ -56,7 +65,7 @@ jobs:
           if-no-files-found: error
       - name: Check release signing secret availability
         id: signing_secrets
-        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings') }}
+        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings' || github.ref == 'refs/heads/chore/official-release-prep') }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -80,7 +89,7 @@ jobs:
           fi
       - name: Prepare private release keystore
         id: prepare_release_keystore
-        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings') && steps.signing_secrets.outputs.all_present == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings' || github.ref == 'refs/heads/chore/official-release-prep') && steps.signing_secrets.outputs.all_present == 'true' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -111,7 +120,7 @@ jobs:
           rm -f "$RUNNER_TEMP/china-caller-id-signing-check.csr"
           echo "key_alias=$ANDROID_KEY_ALIAS" >> "$GITHUB_OUTPUT"
       - name: Build signed release APK
-        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings') && steps.signing_secrets.outputs.all_present == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings' || github.ref == 'refs/heads/chore/official-release-prep') && steps.signing_secrets.outputs.all_present == 'true' }}
         run: gradle assembleRelease
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
@@ -119,17 +128,17 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ steps.prepare_release_keystore.outputs.key_alias }}
           ANDROID_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
       - name: Verify release APK signature and package identity
-        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings') && steps.signing_secrets.outputs.all_present == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings' || github.ref == 'refs/heads/chore/official-release-prep') && steps.signing_secrets.outputs.all_present == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          BUILD_TOOLS_VERSION="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
+          BUILD_TOOLS_VERSION="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n1)"
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
           AAPT="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt"
           SIGNATURE_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
-          printf '%s\\n' "$SIGNATURE_OUTPUT"
+          printf '%s\n' "$SIGNATURE_OUTPUT"
           EXPECTED_CERT="$(tr -d '\r\n' < signing/release-certificate.sha256)"
           ACTUAL_CERT="$(awk '/certificate SHA-256 digest:/ {print $NF; exit}' <<< "$SIGNATURE_OUTPUT")"
           if [ -z "$EXPECTED_CERT" ] || [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
@@ -143,7 +152,7 @@ jobs:
           BADGING="$("$AAPT" dump badging "$APK")"
           grep -Fq "package: name='com.chinacallerid' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" <<< "$BADGING"
       - name: Upload signed release APK
-        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings') && steps.signing_secrets.outputs.all_present == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings' || github.ref == 'refs/heads/chore/official-release-prep') && steps.signing_secrets.outputs.all_present == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ github.ref == 'refs/heads/main' && 'signed-release-apk' || 'signed-test-apk' }}

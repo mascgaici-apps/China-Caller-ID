@@ -11,7 +11,10 @@
         <package android:name="com.android.phone" />
     </queries>
     <application android:name=".CallerIdApplication"
-        android:allowBackup="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="China Caller ID"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="China Caller ID"
         android:supportsRtl="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <receiver
             android:name=".AppUpdateDownloadReceiver"

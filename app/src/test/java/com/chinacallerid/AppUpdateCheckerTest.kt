@@ -24,6 +24,7 @@ class AppUpdateCheckerTest {
         assertEquals("0.3.0", release.versionName)
         assertEquals("China Caller ID 0.3.0", release.title)
         assertEquals("https://github.com/mascgaici-apps/China-Caller-ID/releases/download/v0.3.0/china-caller-id.apk", release.apkUrl)
+        assertEquals("a".repeat(64), release.apkSha256)
         assertEquals("修复与改进", release.notes)
     }
 
@@ -64,6 +65,52 @@ class AppUpdateCheckerTest {
         )
     }
 
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsApkAssetFromDifferentReleaseTag() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace(
+                "/releases/download/v0.3.0/china-caller-id.apk",
+                "/releases/download/v9.9.9/china-caller-id.apk"
+            )
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsApkAssetUrlWithQueryOrFragment() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace(
+                "/releases/download/v0.3.0/china-caller-id.apk",
+                "/releases/download/v0.3.0/china-caller-id.apk?source=untrusted"
+            )
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsReleasePageForDifferentTag() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace(
+                "/releases/tag/v0.3.0",
+                "/releases/tag/v9.9.9"
+            )
+        )
+    }
+
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsReleaseWithoutApkDigest() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace("\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",", "")
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsMalformedApkDigest() {
+        AppUpdateChecker.parseLatestRelease(
+            releaseJson().replace("\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"", "\"digest\":\"md5:abcd\"")
+        )
+    }
+
     private fun releaseJson(): String = """
         {
           "tag_name":"v0.3.0",
@@ -76,6 +123,7 @@ class AppUpdateCheckerTest {
             "name":"china-caller-id.apk",
             "browser_download_url":"https://github.com/mascgaici-apps/China-Caller-ID/releases/download/v0.3.0/china-caller-id.apk",
             "content_type":"application/vnd.android.package-archive",
+            "digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "size":123456
           }]
         }

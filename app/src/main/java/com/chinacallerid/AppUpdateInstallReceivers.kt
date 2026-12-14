@@ -22,7 +22,11 @@ class AppUpdateDownloadReceiver : BroadcastReceiver() {
 
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         if (preferences.getLong(KEY_DOWNLOAD_ID, -1L) != downloadId) return
-        preferences.edit().remove(KEY_DOWNLOAD_ID).apply()
+        val expectedSha256 = preferences.getString(KEY_EXPECTED_SHA256, null)
+        preferences.edit()
+            .remove(KEY_DOWNLOAD_ID)
+            .remove(KEY_EXPECTED_SHA256)
+            .apply()
 
         val pendingResult = goAsync()
         Thread({
@@ -40,6 +44,11 @@ class AppUpdateDownloadReceiver : BroadcastReceiver() {
                     manager.getUriForDownloadedFile(downloadId)
                         ?: throw IllegalStateException("找不到已下载的 APK 文件")
                 }
+                val digest = expectedSha256
+                    ?: throw SecurityException("缺少更新包完整性校验信息")
+                context.contentResolver.openInputStream(downloadedUri)?.use { input ->
+                    ApkDigestVerifier.verify(input, digest)
+                } ?: throw IllegalStateException("无法读取更新包进行完整性校验")
                 installDownloadedApk(context, downloadedUri)
             } catch (error: Exception) {
                 Toast.makeText(
@@ -84,6 +93,7 @@ class AppUpdateDownloadReceiver : BroadcastReceiver() {
     companion object {
         const val PREFERENCES = "caller_id_update"
         const val KEY_DOWNLOAD_ID = "pending_download_id"
+        const val KEY_EXPECTED_SHA256 = "expected_apk_sha256"
         private const val EXPECTED_PACKAGE = "com.chinacallerid"
     }
 }

@@ -8,21 +8,20 @@ import java.util.Locale
 /**
  * Stores aggregate, privacy-safe overlay diagnostics.
  *
- * Phone-number text, normalized numbers, contact names and screen contents are
- * deliberately never persisted. Only counters, event categories and package IDs
- * are retained locally to help distinguish accessibility, lookup and rendering
- * failures on real devices.
+ * Phone-number text, normalized numbers, contact names, screen contents and app
+ * package names are deliberately never persisted. Only aggregate counters, event
+ * categories and timestamps are retained locally.
  */
 internal object CallerRegionOverlayDiagnostics {
     private const val PREFS = "caller_region_overlay_diagnostics"
 
-    fun recordEvent(context: Context, eventType: Int, packageName: String?, supported: Boolean) {
+    fun recordEvent(context: Context, eventType: Int, supported: Boolean) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit()
             .putLong("events_total", prefs.getLong("events_total", 0) + 1)
             .putLong(if (supported) "events_supported" else "events_other", prefs.getLong(if (supported) "events_supported" else "events_other", 0) + 1)
             .putInt("last_event_type", eventType)
-            .putString("last_event_package", packageName?.take(160).orEmpty())
+            .remove("last_event_package") // Remove identifiers left by older app versions.
             .putLong("last_event_at", System.currentTimeMillis())
             .apply()
     }
@@ -81,11 +80,11 @@ internal object CallerRegionOverlayDiagnostics {
             appendLine("归属地查询成功：${count("lookup_found")}；未命中：${count("lookup_missed")}")
             appendLine("悬浮层新增：${count("overlay_added")}；位置更新：${count("overlay_updated")}")
             appendLine("新增失败：${count("overlay_add_failed")}；更新失败：${count("overlay_update_failed")}；安全位置拒绝：${count("overlay_placement_rejected")}")
-            appendLine("无障碍事件总数：${count("events_total")}；支持包事件：${count("events_supported")}；其他包事件：${count("events_other")}")
-            appendLine("最近事件：类型 ${p.getInt("last_event_type", 0)}；包名 ${p.getString("last_event_package", "无")}")
+            appendLine("无障碍事件总数：${count("events_total")}；受支持应用事件：${count("events_supported")}；其他应用事件：${count("events_other")}")
+            appendLine("最近事件类型：${p.getInt("last_event_type", 0)}")
             appendLine("最近事件时间：${time("last_event_at")}")
             appendLine()
-            append("隐私说明：报告不包含电话号码、联系人姓名、短信内容或屏幕文字。")
+            append("隐私说明：报告不包含电话号码、联系人姓名、短信内容、屏幕文字或应用包名。")
         }
     }
 

@@ -3,6 +3,7 @@ package com.chinacallerid.caller
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CallerIdentityResolverTest {
@@ -93,6 +94,18 @@ class CallerIdentityResolverTest {
             "10086", CallerIdentityPreferences()
         )?.let { (it as CallerIdentityLabel.Organization).text })
         assertNull(CallerIdentityDirectory.resolve("13800138000", CallerIdentityPreferences()))
+    }
+
+
+    @Test fun curatedHotlineRecordsExpireAfterOneYearWithoutReverification() {
+        assertTrue(CallerIdentityDirectory.records.all { it.expiresOn == today.plusDays(365) })
+        assertNull(
+            CallerIdentityDirectory.resolve(
+                "95338",
+                CallerIdentityPreferences(),
+                today.plusDays(366)
+            )
+        )
     }
 
     @Test fun verifiedOrganizationNeedsMinimumConfidence() {

@@ -107,10 +107,9 @@ class CallerRegionOverlayService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        val observedPackage = event.packageName?.toString()
         CallerRegionOverlayDiagnostics.recordEvent(
-            this, event.eventType, observedPackage,
-            CallerRegionOverlayWindowPolicy.isSupported(observedPackage)
+            this, event.eventType,
+            CallerRegionOverlayWindowPolicy.isSupported(event.packageName?.toString())
         )
         val isWindowTransition = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
             event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED

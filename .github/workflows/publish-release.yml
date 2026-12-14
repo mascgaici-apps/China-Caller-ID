@@ -1,157 +1,155 @@
 name: Publish Android Release
 
 on:
-  push:
-    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      confirm_release:
+        description: "明确确认：发布下方指定的已审核 APK"
+        required: true
+        type: boolean
+        default: false
+      approved_commit_sha:
+        description: "已审核的 main 提交完整 SHA"
+        required: true
+        type: string
+      approved_ci_run_id:
+        description: "该提交对应的成功 Android CI run ID（含 signed-release-apk）"
+        required: true
+        type: string
+      approved_apk_sha256:
+        description: "已审核 APK 的完整 SHA-256"
+        required: true
+        type: string
 
 permissions:
+  actions: read
   contents: write
 
-# Serialize release checks so several main-branch commits cannot publish the
-# same version concurrently. A later queued run re-checks whether it is needed.
 concurrency:
   group: china-caller-id-release
   cancel-in-progress: false
 
 jobs:
-  check-release:
+  publish:
+    if: inputs.confirm_release == true
     runs-on: ubuntu-latest
-    outputs:
-      publish: ${{ steps.check.outputs.publish }}
-      version_name: ${{ steps.check.outputs.version_name }}
-      version_code: ${{ steps.check.outputs.version_code }}
-      tag_name: ${{ steps.check.outputs.tag_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
-      - name: Check whether this app version has already been published
-        id: check
+      - name: Require exact main commit and explicit approval inputs
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          APPROVED_COMMIT_SHA: ${{ inputs.approved_commit_sha }}
+          APPROVED_CI_RUN_ID: ${{ inputs.approved_ci_run_id }}
+          APPROVED_APK_SHA256: ${{ inputs.approved_apk_sha256 }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Stable publication may only be dispatched from main."
+            exit 1
+          fi
+          if [[ ! "$APPROVED_COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]] || [[ "$APPROVED_COMMIT_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::The approved source SHA must exactly match this workflow's main commit."
+            exit 1
+          fi
+          if [[ ! "$APPROVED_CI_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::A valid successful Android CI run ID is required."
+            exit 1
+          fi
+          if [[ ! "$APPROVED_APK_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::A complete lowercase APK SHA-256 is required."
+            exit 1
+          fi
           VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
           VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n1)"
-          if [[ ! "$VERSION_NAME" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]]; then
-            echo "::error::Invalid versionName: $VERSION_NAME"
+          if [[ ! "$VERSION_NAME" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || [[ ! "$VERSION_CODE" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid application version metadata."
             exit 1
           fi
-          test -n "$VERSION_CODE"
           TAG_NAME="v$VERSION_NAME"
-          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
-          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
-          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "Release $TAG_NAME already exists; no duplicate package will be published."
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-            echo "Release $TAG_NAME is missing; a signed release will be built."
-          fi
-
-  publish:
-    needs: check-release
-    if: needs.check-release.outputs.publish == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Build offline caller-region dataset
-        run: python scripts/build_phone_prefix_asset.py
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-
-      - name: Check organization release signing secrets
-        env:
-          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          test -n "$KEYSTORE_BASE64" || { echo "::error::Missing organization keystore secret"; exit 1; }
-          test -n "$STORE_PASSWORD" || { echo "::error::Missing organization store password"; exit 1; }
-          test -n "$KEY_PASSWORD" || { echo "::error::Missing organization key password"; exit 1; }
-
-      - name: Prepare organization signing key
-        id: signing
-        env:
-          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-          KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-          test -s "$KEYSTORE_PATH"
-          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" > "$RUNNER_TEMP/keystore-list.txt"
-          mapfile -t ALIASES < <(awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1}' "$RUNNER_TEMP/keystore-list.txt")
-          rm -f "$RUNNER_TEMP/keystore-list.txt"
-          if [ "${#ALIASES[@]}" -ne 1 ]; then
-            echo "::error::Expected exactly one private key in the organization keystore"
+            echo "::error::Release $TAG_NAME already exists."
             exit 1
           fi
-          KEY_ALIAS="${ALIASES[0]}"
-          keytool -certreq -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" \
-            -alias "$KEY_ALIAS" -keypass "$KEY_PASSWORD" -file "$RUNNER_TEMP/signing-check.csr" >/dev/null 2>&1
-          rm -f "$RUNNER_TEMP/signing-check.csr"
-          echo "keystore_path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
-          echo "key_alias=$KEY_ALIAS" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG_NAME already exists."
+            exit 1
+          fi
+          {
+            echo "version_name=$VERSION_NAME"
+            echo "version_code=$VERSION_CODE"
+            echo "tag_name=$TAG_NAME"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Test, lint, and build signed APK
-        run: gradle testDebugUnitTest testReleaseUnitTest lintDebug lintRelease assembleRelease
+      - name: Verify the approved CI run belongs to the exact source commit
         env:
-          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ steps.signing.outputs.key_alias }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-
-      - name: Verify signature and package identity
-        env:
-          EXPECTED_VERSION_NAME: ${{ needs.check-release.outputs.version_name }}
-          EXPECTED_VERSION_CODE: ${{ needs.check-release.outputs.version_code }}
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_COMMIT_SHA: ${{ inputs.approved_commit_sha }}
+          APPROVED_CI_RUN_ID: ${{ inputs.approved_ci_run_id }}
         shell: bash
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK"
-          BUILD_TOOLS_VERSION="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
+          RUN_JSON="$(gh run view "$APPROVED_CI_RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha,headBranch,event,conclusion)"
+          test "$(jq -r '.headSha' <<< "$RUN_JSON")" = "$APPROVED_COMMIT_SHA"
+          test "$(jq -r '.headBranch' <<< "$RUN_JSON")" = "main"
+          test "$(jq -r '.event' <<< "$RUN_JSON")" = "push"
+          test "$(jq -r '.conclusion' <<< "$RUN_JSON")" = "success"
+
+      - name: Download the exact signed APK from the approved CI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_CI_RUN_ID: ${{ inputs.approved_ci_run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-artifact"
+          gh run download "$APPROVED_CI_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name signed-release-apk --dir "$RUNNER_TEMP/release-artifact"
+          mapfile -d '' APK_FILES < <(find "$RUNNER_TEMP/release-artifact" -type f -name '*.apk' -print0)
+          if [ "${#APK_FILES[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one APK in the approved CI artifact."
+            exit 1
+          fi
+          echo "APK_PATH=${APK_FILES[0]}" >> "$GITHUB_ENV"
+
+      - name: Verify approved APK digest, organization signature, and app identity
+        env:
+          APPROVED_APK_SHA256: ${{ inputs.approved_apk_sha256 }}
+          EXPECTED_VERSION_NAME: ${{ steps.release.outputs.version_name }}
+          EXPECTED_VERSION_CODE: ${{ steps.release.outputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACTUAL_SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+          if [ "$ACTUAL_SHA256" != "$APPROVED_APK_SHA256" ]; then
+            echo "::error::Downloaded APK SHA-256 does not match the owner's approved digest."
+            exit 1
+          fi
+          BUILD_TOOLS_VERSION="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n1)"
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
           AAPT="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt"
-          SIGNATURE_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          SIGNATURE_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH")"
           printf '%s\n' "$SIGNATURE_OUTPUT"
           EXPECTED_CERT="$(tr -d '\r\n' < signing/release-certificate.sha256)"
           ACTUAL_CERT="$(awk '/certificate SHA-256 digest:/ {print $NF; exit}' <<< "$SIGNATURE_OUTPUT")"
           if [ -z "$EXPECTED_CERT" ] || [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
-            echo "::error::APK certificate does not match the established organization signing certificate"
+            echo "::error::APK certificate does not match the established organization signing certificate."
             exit 1
           fi
-          BADGING="$("$AAPT" dump badging "$APK")"
+          BADGING="$("$AAPT" dump badging "$APK_PATH")"
           grep -Fq "package: name='com.chinacallerid' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" <<< "$BADGING"
-          cp "$APK" "$RUNNER_TEMP/china-caller-id.apk"
+          cp "$APK_PATH" "$RUNNER_TEMP/china-caller-id.apk"
 
-      - name: Publish GitHub Release
+      - name: Publish the exact approved artifact
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION_NAME: ${{ needs.check-release.outputs.version_name }}
-          TAG_NAME: ${{ needs.check-release.outputs.tag_name }}
+          VERSION_NAME: ${{ steps.release.outputs.version_name }}
+          TAG_NAME: ${{ steps.release.outputs.tag_name }}
         run: |
-          gh release create "$TAG_NAME" "$RUNNER_TEMP/china-caller-id.apk#China Caller ID $VERSION_NAME APK" --title "China Caller ID $VERSION_NAME" --notes-file CHANGELOG.md --target "$GITHUB_SHA"
-
-      - name: Remove private signing material
-        if: always()
-        env:
-          KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
-        run: rm -f "$KEYSTORE_PATH" "$RUNNER_TEMP/signing-check.csr"
+          gh release create "$TAG_NAME" "$RUNNER_TEMP/china-caller-id.apk#China Caller ID $VERSION_NAME APK" \
+            --title "China Caller ID $VERSION_NAME" \
+            --notes-file CHANGELOG.md \
+            --target "$GITHUB_SHA"

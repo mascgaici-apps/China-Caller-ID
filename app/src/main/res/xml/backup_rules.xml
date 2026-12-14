@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Preserve user display preferences; diagnostics and transient updater state are not user data. -->
+    <exclude domain="sharedpref" path="caller_region_overlay_diagnostics.xml" />
+    <exclude domain="sharedpref" path="caller_id_update.xml" />
+    <!-- The public prefix index is bundled with the app and can be regenerated. -->
+    <exclude domain="database" path="caller_regions.db" />
+</full-backup-content>
