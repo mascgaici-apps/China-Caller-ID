@@ -15,12 +15,13 @@ import java.util.Locale
 internal object CallerRegionOverlayDiagnostics {
     private const val PREFS = "caller_region_overlay_diagnostics"
 
-    fun recordEvent(context: Context, eventType: Int, packageName: String?, supported: Boolean) {
+    fun recordEvent(context: Context, eventType: Int, supported: Boolean) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit()
             .putLong("events_total", prefs.getLong("events_total", 0) + 1)
             .putLong(if (supported) "events_supported" else "events_other", prefs.getLong(if (supported) "events_supported" else "events_other", 0) + 1)
             .putInt("last_event_type", eventType)
+            .remove("last_event_package") // Remove identifiers left by older app versions.
             .putLong("last_event_at", System.currentTimeMillis())
             .apply()
     }
