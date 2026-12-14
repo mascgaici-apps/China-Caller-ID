@@ -5,13 +5,14 @@ This document is the release gate for the first public/stable release. A green C
 ## Current baseline (2026-12-14)
 
 - Application ID: `com.chinacallerid`
-- Current test baseline: `0.5.1` / `versionCode 15`
+- Last signed test baseline: `0.5.1` / `versionCode 15`
+- Release-preparation branch: `chore/official-release-prep`; its hardening changes have not yet passed CI or produced a new APK.
 - Existing organization signing certificate must remain unchanged.
-- Current test PR #2 remains Draft and must not be merged as a release decision.
-- The 0.5.1 build has passed unit tests, lint, release assembly, signing-certificate verification, and package/version identity checks.
+- Feature PR #2 remains Draft and must not be merged as a release decision.
+- The 0.5.1 baseline passed unit tests, lint, release assembly, signing-certificate verification, and package/version identity checks in CI run `49202970755`.
 - No target-device acceptance result has yet been recorded for this baseline.
 - The current exact-match identity seed contains 4 telecom and 11 courier/postal public hotlines. It is not a caller-authentication mechanism.
-- No licensed/authorized bulk scam or nuisance-number dataset has been approved. Verified-risk warnings must remain disabled.
+- No licensed/authorized bulk scam or nuisance-number dataset has been approved. Verified-risk warnings remain unavailable.
 
 ## Release principles
 
@@ -19,7 +20,7 @@ This document is the release gate for the first public/stable release. A green C
 2. Never publish a debug APK or a test artifact as a stable release.
 3. Every release increments both `versionCode` and `versionName`; version codes are strictly monotonic.
 4. Do not merge or publish until the owner explicitly approves the tested candidate.
-5. Keep private signing material in GitHub Actions secrets only. Never place keystores, passwords, private keys, or signing logs in the repository or release artifacts.
+5. Keep private signing material in GitHub Actions secrets only. Never place keystores, passwords, private keys, or signing logs in the repository or public artifacts.
 6. CI success proves reproducible build/test/signature checks only; it does not prove Samsung firmware compatibility.
 7. Do not add scraped, leaked, user-submitted, or otherwise unlicensed phone-number datasets as confirmed risk intelligence.
 
@@ -86,22 +87,32 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 - [ ] Retain the prior stable APK and its SHA-256 as a rollback reference; never attempt a downgrade with a lower versionCode.
 - [ ] Keep the release candidate PR Draft until all required gates are satisfied.
 
+## Audit findings and safeguards
+
+- The manifest currently declares `android:allowBackup="true"`. This is not changed in this preparation patch; backup inclusion/exclusion and device-transfer behavior must be explicitly reviewed before stable release.
+- The manifest requests `INTERNET`, `READ_PHONE_STATE`, `POST_NOTIFICATIONS`, and `REQUEST_INSTALL_PACKAGES`. Their user-visible purpose and necessity must be documented in the final privacy/permission review.
+- The risk preference previously defaulted to enabled despite there being no authorized risk dataset. The preparation branch now hard-gates the risk-warning setting off, disables the UI switch, and adds regression tests until an authorized dataset is available.
+- The overlay diagnostics currently persist aggregate counters, event types, and supported package names locally; they intentionally do not persist phone-number text, contact names, or screen contents. The export/report path must still be reviewed before release.
+
 ## Current blockers
 
-1. Real-device acceptance on SM-F731N has not been recorded for the current candidate.
-2. The Samsung native dialer/phone-settings integration probe result is still required before making any system-integration claim.
-3. Public hotline records cover only a small, explicit set of published customer-service numbers.
-4. No authorized bulk scam/spam risk-number dataset or redistribution license has been established.
-5. Privacy notice and final permission/exported-component review must be completed before public stable distribution.
+1. Release-preparation changes have not yet passed CI; no APK has been built from `chore/official-release-prep`.
+2. Real-device acceptance on SM-F731N has not been recorded for the current candidate.
+3. The Samsung native dialer/phone-settings integration probe result is still required before making any system-integration claim.
+4. Public hotline records cover only a small, explicit set of published customer-service numbers.
+5. No authorized bulk scam/spam risk-number dataset or redistribution license has been established.
+6. Privacy notice, backup decision, and final permission/exported-component review must be completed before public stable distribution.
 
 ## Candidate test record
 
 | Field | Value |
 |---|---|
-| Candidate version | 0.5.1 / 15 |
-| Source branch | `feature/official-release-identity-settings` |
-| Source commit | `422ae047559e33782d9c7d66bbcde1ce2b411908` |
-| CI run | `49202970755` |
+| Last signed test baseline | 0.5.1 / 15 |
+| Baseline source branch | `feature/official-release-identity-settings` |
+| Baseline source commit | `422ae047559e33782d9c7d66bbcde1ce2b411908` |
+| Baseline CI run | `49202970755` |
+| Preparation branch | `chore/official-release-prep` |
+| Preparation source commit | Pending CI |
 | Device acceptance | Pending |
 | Owner approval | Pending |
 | Stable publication | Not authorized |
