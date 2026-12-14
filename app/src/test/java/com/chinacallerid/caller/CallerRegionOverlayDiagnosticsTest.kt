@@ -16,6 +16,8 @@ class CallerRegionOverlayDiagnosticsTest {
     fun unsupportedAppPackageNamesAreNeverPersistedOrExported() {
         val context = context()
         CallerRegionOverlayDiagnostics.reset(context)
+        context.getSharedPreferences("caller_region_overlay_diagnostics", Context.MODE_PRIVATE)
+            .edit().putString("last_event_package", "com.example.legacy").commit()
 
         CallerRegionOverlayDiagnostics.recordEvent(
             context,
@@ -25,6 +27,11 @@ class CallerRegionOverlayDiagnosticsTest {
 
         val report = CallerRegionOverlayDiagnostics.report(context)
         assertFalse(report.contains("com.example.privateapp"))
+        assertFalse(report.contains("com.example.legacy"))
+        assertFalse(
+            context.getSharedPreferences("caller_region_overlay_diagnostics", Context.MODE_PRIVATE)
+                .contains("last_event_package")
+        )
         assertTrue(report.contains("最近事件类型"))
     }
 
