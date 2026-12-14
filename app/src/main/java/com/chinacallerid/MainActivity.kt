@@ -121,6 +121,17 @@ class MainActivity : Activity() {
         quickStatus.addView(overlayDisplaySwitch, matchWidth())
         content.addView(quickStatus, matchWidth().apply { topMargin = dp(14) })
 
+        content.addView(Button(this).apply {
+            text = "通话设置"
+            textSize = 14f
+            isAllCaps = false
+            setTextColor(Color.rgb(37, 73, 125))
+            background = roundedBackground(Color.WHITE, dp(14))
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, CallSettingsActivity::class.java))
+            }
+        }, matchWidth().apply { topMargin = dp(10) })
+
         fun section(title: String, description: String): LinearLayout =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
