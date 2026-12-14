@@ -123,3 +123,13 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 | Device acceptance | Pending |
 | Owner approval | Pending |
 | Stable publication | Not authorized |
+
+
+## CI status update — 2026-12-14
+
+- Workflow run `49220635929` for commit `a740bdffda3c683f5f36f6a219be44fb461e0e62` failed during Robolectric test runtime artifact retrieval. The logs show `MavenArtifactFetcher` / `IOException` failures; the configured single retry also failed.
+- The 28 reported test failures are all associated with that remote artifact-fetch stack trace. This run does not establish that the changed application code has passed tests.
+- Lint, debug validation, signed Release APK assembly, organization-certificate verification, and artifact upload were skipped after the test task failed.
+- The current PR head `09ac9f7ece359da92ba80bf866f0822f6d2e7d31` contains the manual, exact-commit/exact-artifact release gate. It has not yet produced a successful CI run or a new signed APK artifact.
+- The earlier successful signed APK at `9c0059d9f4a20cb967c5b6e75f473cd811ecd0e0` remains historical evidence only; it is not the current PR candidate and must not be used as the stable release artifact.
+- Stable publication remains unauthorized. Do not mark the source/build gate complete until the current reviewed head has a successful CI run and its exact signed APK digest is recorded.
