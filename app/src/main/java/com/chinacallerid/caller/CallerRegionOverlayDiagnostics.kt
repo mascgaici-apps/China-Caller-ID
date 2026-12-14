@@ -10,8 +10,8 @@ import java.util.Locale
  *
  * Phone-number text, normalized numbers, contact names and screen contents are
  * deliberately never persisted. Only counters, event categories and package IDs
- * are retained locally to help distinguish accessibility, lookup and rendering
- * failures on real devices.
+ * for explicitly supported phone-related packages are retained locally. Package
+ * names from all other applications are discarded before persistence.
  */
 internal object CallerRegionOverlayDiagnostics {
     private const val PREFS = "caller_region_overlay_diagnostics"
