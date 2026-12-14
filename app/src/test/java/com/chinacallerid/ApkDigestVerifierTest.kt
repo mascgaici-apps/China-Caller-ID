@@ -1,7 +1,6 @@
 package com.chinacallerid
 
 import java.io.ByteArrayInputStream
-import org.junit.Assert.fail
 import org.junit.Test
 
 class ApkDigestVerifierTest {
