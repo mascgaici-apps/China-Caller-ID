@@ -69,6 +69,14 @@ class PhoneNumberTextMatcherTest {
     }
 
     @Test
+    fun extractsOnlyExactCuratedCourierAndOperatorServiceCodes() {
+        assertEquals("95338", PhoneNumberTextMatcher.extractSingleMainlandPhoneNumber("来电：95338"))
+        assertEquals("10086", PhoneNumberTextMatcher.extractSingleMainlandPhoneNumber("客服 10086"))
+        assertEquals(null, PhoneNumberTextMatcher.extractSingleMainlandPhoneNumber("陌生短号 12345"))
+        assertEquals(null, PhoneNumberTextMatcher.extractSingleMainlandPhoneNumber("95338 / 10086"))
+    }
+
+    @Test
     fun ignoresUnrelatedText() {
         assertEquals(emptyList<String>(), PhoneNumberTextMatcher.extractMainlandMobileNumbers("未知号码"))
     }
