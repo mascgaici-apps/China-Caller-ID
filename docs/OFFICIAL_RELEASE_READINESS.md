@@ -114,22 +114,26 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 | Field | Value |
 |---|---|
 | Preparation branch | `chore/official-release-prep` |
-| Signed candidate source commit | `9c0059d9f4a20cb967c5b6e75f473cd811ecd0e0` |
-| Signed candidate CI run | `49219722802` (success) |
-| Preparation APK metadata | `0.5.1` / `15` |
-| Signed artifact ID | `16720675721` |
-| Artifact ZIP SHA-256 | `337005f1bd5c5e7a411cad85a2e54f7cd9ea5ff6ed18f87bb2903abb0263f4b8` |
-| APK SHA-256 | `27edf64960242056fba24fa74482816c8a44375316c9b272ecea8b314cd0d673` |
+| Latest signed test candidate source commit | `1b053a221518fadc98c149bbb53e9422f232ec79` |
+| Latest signed test candidate CI run | `49223790213` (success) |
+| Version metadata | `0.5.1` / versionCode `15` |
+| Signed test artifact ID | `16721444319` |
+| Artifact name | `signed-test-apk` (not the main-branch `signed-release-apk` publication artifact) |
+| Artifact ZIP SHA-256 | `1db68960c824d2f8fa3f82b059007617f81e779d3bc7b2b2a1a1b645c507ad92` |
+| APK SHA-256 | `00b6371c328cbfa73d4afa9a909d8af34e58e40e81cd6bf9c3e366604e4662a5` |
+| Organization certificate SHA-256 | `551159e9235155c520a0a71e5c6fd2ac77c145eb3aaa2d3ae32618c6e396b776` |
 | Device acceptance | Pending |
 | Owner approval | Pending |
 | Stable publication | Not authorized |
 
+This artifact is a CI-signed **test APK** from the preparation branch. It passed unit tests, lint, debug validation, release assembly, organization-certificate verification, and package/version identity checks. It is not a formal main-branch release artifact and must not be described as the stable release. The main-branch publisher expects the separately named `signed-release-apk` artifact from a successful Android CI run on the exact approved `main` commit.
+
+Historical earlier candidate `9c0059d9f4a20cb967c5b6e75f473cd811ecd0e0` / run `49219722802` is superseded for current testing and retained only as history.
 
 ## CI status update — 2026-12-14
 
-- Workflow run `49220635929` for commit `a740bdffda3c683f5f36f6a219be44fb461e0e62` failed during Robolectric test runtime artifact retrieval. The logs show `MavenArtifactFetcher` / `IOException` failures; the configured single retry also failed.
-- The 28 reported test failures are all associated with that remote artifact-fetch stack trace. This run does not establish that the changed application code has passed tests.
-- Lint, debug validation, signed Release APK assembly, organization-certificate verification, and artifact upload were skipped after the test task failed.
-- The current PR head `09ac9f7ece359da92ba80bf866f0822f6d2e7d31` contains the manual, exact-commit/exact-artifact release gate. It has not yet produced a successful CI run or a new signed APK artifact.
-- The earlier successful signed APK at `9c0059d9f4a20cb967c5b6e75f473cd811ecd0e0` remains historical evidence only; it is not the current PR candidate and must not be used as the stable release artifact.
-- Stable publication remains unauthorized. Do not mark the source/build gate complete until the current reviewed head has a successful CI run and its exact signed APK digest is recorded.
+- Workflow run `49220635929` for commit `a740bdffda3c683f5f36f6a219be44fb461e0e62` failed during Robolectric test runtime artifact retrieval. The logs show `MavenArtifactFetcher` / `IOException` failures; the configured retry also failed.
+- The later current preparation head `1b053a221518fadc98c149bbb53e9422f232ec79` passed the complete Android CI in run `49223790213`, including unit tests, lint, debug validation, signed Release APK assembly, organization-certificate verification, and package/version identity verification.
+- Its signed test artifact is recorded above with both ZIP and APK SHA-256 values.
+- Release-protection PR #6 head `a1a37192d9b84438c2fd58ffebfcaa4d2e7f85c6` passed its CI run `49223907384`; its signing steps are intentionally skipped because that branch changes only the publication workflow.
+- Stable publication remains unauthorized. Do not mark the source/build gate complete until the release-protection PR is reviewed and merged, the feature changes are integrated, and the exact main-branch signed Release APK is built and hashed.
