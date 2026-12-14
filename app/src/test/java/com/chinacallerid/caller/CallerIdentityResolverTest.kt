@@ -85,6 +85,16 @@ class CallerIdentityResolverTest {
         assertNull(result)
     }
 
+    @Test fun officialSeedDirectoryContainsKnownCourierAndCarrierHotlines() {
+        assertEquals("顺丰速运", CallerIdentityDirectory.resolve(
+            "95338", CallerIdentityPreferences()
+        )?.let { (it as CallerIdentityLabel.Organization).text })
+        assertEquals("中国移动客服", CallerIdentityDirectory.resolve(
+            "10086", CallerIdentityPreferences()
+        )?.let { (it as CallerIdentityLabel.Organization).text })
+        assertNull(CallerIdentityDirectory.resolve("13800138000", CallerIdentityPreferences()))
+    }
+
     @Test fun verifiedOrganizationNeedsMinimumConfidence() {
         val result = CallerIdentityResolver.resolve(
             "4001234567",
