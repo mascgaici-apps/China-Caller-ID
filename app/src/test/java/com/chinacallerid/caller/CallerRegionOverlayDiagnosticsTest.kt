@@ -33,6 +33,8 @@ class CallerRegionOverlayDiagnosticsTest {
                 .contains("last_event_package")
         )
         assertTrue(report.contains("最近事件类型"))
+        assertTrue(report.contains("受支持应用事件：0"))
+        assertTrue(report.contains("其他应用事件：1"))
     }
 
     @Test
@@ -46,9 +48,9 @@ class CallerRegionOverlayDiagnosticsTest {
             supported = true
         )
 
-        assertFalse(
-            CallerRegionOverlayDiagnostics.report(context)
-                .contains("com.samsung.android.dialer")
-        )
+        val report = CallerRegionOverlayDiagnostics.report(context)
+        assertFalse(report.contains("com.samsung.android.dialer"))
+        assertTrue(report.contains("受支持应用事件：1"))
+        assertTrue(report.contains("其他应用事件：0"))
     }
 }
