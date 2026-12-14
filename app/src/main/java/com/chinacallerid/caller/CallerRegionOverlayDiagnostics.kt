@@ -8,10 +8,9 @@ import java.util.Locale
 /**
  * Stores aggregate, privacy-safe overlay diagnostics.
  *
- * Phone-number text, normalized numbers, contact names and screen contents are
- * deliberately never persisted. Only counters, event categories and package IDs
- * for explicitly supported phone-related packages are retained locally. Package
- * names from all other applications are discarded before persistence.
+ * Phone-number text, normalized numbers, contact names, screen contents and app
+ * package names are deliberately never persisted. Only aggregate counters, event
+ * categories and timestamps are retained locally.
  */
 internal object CallerRegionOverlayDiagnostics {
     private const val PREFS = "caller_region_overlay_diagnostics"
@@ -22,7 +21,6 @@ internal object CallerRegionOverlayDiagnostics {
             .putLong("events_total", prefs.getLong("events_total", 0) + 1)
             .putLong(if (supported) "events_supported" else "events_other", prefs.getLong(if (supported) "events_supported" else "events_other", 0) + 1)
             .putInt("last_event_type", eventType)
-            .putString("last_event_package", if (supported) packageName?.take(160).orEmpty() else "")
             .putLong("last_event_at", System.currentTimeMillis())
             .apply()
     }
