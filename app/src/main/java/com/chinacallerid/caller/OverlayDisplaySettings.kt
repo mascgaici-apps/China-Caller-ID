@@ -13,10 +13,10 @@ object OverlayDisplaySettings {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val app = context.applicationContext
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ENABLED, enabled).apply()
-        context.applicationContext.sendBroadcast(
-            Intent(ACTION_CHANGED).setPackage(context.packageName)
-        )
+        if (!enabled) CallerRegionNotification.cancelCurrent(app)
+        app.sendBroadcast(Intent(ACTION_CHANGED).setPackage(app.packageName))
     }
 }
