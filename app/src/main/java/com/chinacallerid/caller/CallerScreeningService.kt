@@ -11,7 +11,6 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 
 /** Passes every call through immediately; region lookup runs asynchronously and never blocks ringing. */
 class CallerScreeningService : CallScreeningService() {
@@ -24,6 +23,12 @@ class CallerScreeningService : CallScreeningService() {
             Log.e(TAG, "Could not complete screening response", error)
             return
         }
+
+        // The call has already been passed through. Both the master switch and the
+        // region category switch suppress the optional notification lookup.
+        if (!OverlayDisplaySettings.isEnabled(applicationContext) ||
+            !CallerInfoSettings.showRegion(applicationContext)
+        ) return
 
         // Call.Details.callDirection was added in Android 10 (API 29). The app
         // supports API 26+, so older devices must still pass calls through without
@@ -42,9 +47,15 @@ class CallerScreeningService : CallScreeningService() {
         ) ?: return
         try {
             lookupExecutor.execute {
+                if (!OverlayDisplaySettings.isEnabled(applicationContext) ||
+                    !CallerInfoSettings.showRegion(applicationContext)
+                ) return@execute
                 runCatching { CallerRegionDatabase.getInstance(applicationContext).lookup(number) }
                     .onSuccess { region ->
-                        if (region != null) {
+                        if (region != null &&
+                            OverlayDisplaySettings.isEnabled(applicationContext) &&
+                            CallerInfoSettings.showRegion(applicationContext)
+                        ) {
                             runCatching { showRegionNotification(region) }
                                 .onFailure { Log.w(TAG, "Could not show caller region notification", it) }
                         }
@@ -59,6 +70,7 @@ class CallerScreeningService : CallScreeningService() {
     }
 
     private fun showRegionNotification(region: CallerRegion) {
+        if (!OverlayDisplaySettings.isEnabled(this) || !CallerInfoSettings.showRegion(this)) return
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -68,17 +80,13 @@ class CallerScreeningService : CallScreeningService() {
         if (!CallerRegionNotification.ensureChannel(manager)) return
 
         val notification = CallerRegionNotification.build(this, region)
-        // Give each result its own ID so a later call does not overwrite the previous
-        // caller-region notification while it is still visible in the notification shade.
-        runCatching { manager.notify(nextNotificationId.getAndIncrement(), notification) }
-            .onFailure { Log.w(TAG, "Could not show caller region notification", it) }
+        runCatching {
+            manager.notify(CallerRegionNotification.CURRENT_NOTIFICATION_ID, notification)
+        }.onFailure { Log.w(TAG, "Could not show caller region notification", it) }
     }
 
     companion object {
         private const val TAG = "ChinaCallerID"
-        // Seed from wall-clock time so a process restart is unlikely to reuse IDs
-        // belonging to notifications that are still visible from the previous process.
-        private val nextNotificationId = AtomicInteger((System.currentTimeMillis() and 0x7fffffff).toInt())
 
         // A bounded queue prevents an unusual burst of calls from growing memory forever.
         // AbortPolicy is intentional: rejection is handled above without blocking telecom.

@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop, feature/visible-caller-region-overlay, feature/official-release-identity-settings ]
   pull_request:
     branches: [ main, develop ]
   workflow_dispatch:
@@ -24,8 +24,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Unit tests, lint, and debug validation build
-        run: gradle testDebugUnitTest testReleaseUnitTest lintDebug lintRelease assembleDebug
+      - name: Unit tests (retry transient Robolectric artifact download failures)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2; do
+            log_file="$RUNNER_TEMP/unit-tests-attempt-${attempt}.log"
+            if gradle testDebugUnitTest testReleaseUnitTest 2>&1 | tee "$log_file"; then
+              break
+            fi
+            # Retry only the previously observed Robolectric remote artifact-fetch
+            # failure. Assertion failures, compilation errors, and unrelated test
+            # failures must fail immediately instead of being hidden by a retry.
+            if ! grep -q "MavenArtifactFetcher" "$log_file" || ! grep -q "IOException" "$log_file"; then
+              echo "::error::Unit tests failed for a reason other than the known Robolectric artifact-fetch failure; not retrying."
+              exit 1
+            fi
+            if [ "$attempt" -eq 2 ]; then
+              echo "::error::Robolectric artifact download failed on both attempts; refusing to continue with lint or packaging."
+              exit 1
+            fi
+            echo "::warning::Detected the known Robolectric artifact-fetch IOException. Retrying once."
+            sleep 10
+          done
+      - name: Lint and debug validation build
+        run: gradle lintDebug lintRelease assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: debug-validation-only
@@ -33,7 +56,7 @@ jobs:
           if-no-files-found: error
       - name: Check release signing secret availability
         id: signing_secrets
-        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings') }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -57,7 +80,7 @@ jobs:
           fi
       - name: Prepare private release keystore
         id: prepare_release_keystore
-        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing_secrets.outputs.all_present == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings') && steps.signing_secrets.outputs.all_present == 'true' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -88,7 +111,7 @@ jobs:
           rm -f "$RUNNER_TEMP/china-caller-id-signing-check.csr"
           echo "key_alias=$ANDROID_KEY_ALIAS" >> "$GITHUB_OUTPUT"
       - name: Build signed release APK
-        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing_secrets.outputs.all_present == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings') && steps.signing_secrets.outputs.all_present == 'true' }}
         run: gradle assembleRelease
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/china-caller-id-release.jks
@@ -96,7 +119,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ steps.prepare_release_keystore.outputs.key_alias }}
           ANDROID_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
       - name: Verify release APK signature and package identity
-        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing_secrets.outputs.all_present == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings') && steps.signing_secrets.outputs.all_present == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -120,9 +143,9 @@ jobs:
           BADGING="$("$AAPT" dump badging "$APK")"
           grep -Fq "package: name='com.chinacallerid' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" <<< "$BADGING"
       - name: Upload signed release APK
-        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing_secrets.outputs.all_present == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visible-caller-region-overlay' || github.ref == 'refs/heads/feature/official-release-identity-settings') && steps.signing_secrets.outputs.all_present == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: signed-release-apk
+          name: ${{ github.ref == 'refs/heads/main' && 'signed-release-apk' || 'signed-test-apk' }}
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error

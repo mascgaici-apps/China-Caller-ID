@@ -3,19 +3,21 @@
 Android app for mainland-China caller-region lookup and Samsung SM-F731N / China Unicom 5G diagnostics.
 
 ## Modules
-- Caller ID: Android CallScreeningService integration (keeps Samsung Phone as the default dialer), a local SQLite prefix database, and a notification containing the matched region. Calls are always passed through.
+- Caller ID: local SQLite region lookup plus an exact-match, provenance-backed seed directory for published courier and telecom customer-service hotlines. Calls are always passed through.
+- Identity labels: currently includes 4 operator service codes and 11 courier/postal service codes. These identify published service hotlines only; they do not verify the identity of a caller using an ordinary mobile number.
+- Visible region overlay (in development): an opt-in AccessibilityService reads visible number text and screen bounds in supported dialer, in-call, contacts, and messaging screens, then draws non-touchable translucent labels above those apps. It does not modify Samsung Phone's internal layout. Compatibility with the target Samsung firmware is not yet device-verified.
 - 5G diagnostics: best-effort device/build/SIM/network observations through public Android APIs, plus the published SM-F731N NR band profile. It does not claim to unlock modem bands, edit CSC, or force NR modes.
 
 ## Offline phone-prefix data
 The CI build runs `python scripts/build_phone_prefix_asset.py` to download the pinned MIT-licensed upstream `phone.dat` and convert it to `app/src/main/assets/phone_prefixes.csv`. Run this script before a local build if you want the database bundled. See `THIRD_PARTY_NOTICES.md`.
 
-The bundled index currently covers seven-digit prefixes for mainland-China mobile numbers only; it does not provide landline area-code lookup. Unsupported, malformed, or unknown numbers return no attribution rather than a guess.
+The mobile prefix index covers mainland-China mobile allocation prefixes; fixed-line area codes are provided by a separate directory. A separate exact-number directory recognizes a limited set of government-published courier and operator service hotlines. It does not infer company identity from mobile prefixes. Unknown numbers return no identity label rather than a guess.
 
 Phone-prefix attribution is approximate. Number portability means the originally assigned carrier may differ from the current carrier. This is not subscriber identity verification.
 
 ## In-app updates
 
-The app checks the latest stable GitHub Release for this repository when the user taps **检查软件更新**. Published releases must include the signed APK asset named `china-caller-id.apk`; the app validates the GitHub download URL before handing the APK to Android Download Manager. Android displays the download notification and retains control of installation confirmation. On Android 8 and later, the download/install source may need permission under **Install unknown apps**. The app never silently installs updates.
+The app checks the latest stable GitHub Release for this repository when the user taps **检查软件更新**. Published releases must include the signed APK asset named `china-caller-id.apk`; the app validates the GitHub download URL before handing the APK to Android Download Manager. When the download completes, an internal receiver hands the APK to Android PackageInstaller and opens the system confirmation UI. Android retains control of installation confirmation. On Android 8 and later, the app may need permission under **Install unknown apps**. The app never silently installs updates.
 
 To publish an update, increment both `versionCode` and `versionName` in `app/build.gradle.kts`, update `CHANGELOG.md`, and push the change to `main`. The `Publish Android Release` workflow checks whether that version already has a GitHub Release; if not, it runs tests and lint, builds with the existing organization signing secrets, verifies the recorded certificate fingerprint and package identity, creates the matching version tag, and publishes the APK as a GitHub Release asset. Ordinary commits that do not bump the app version will not create duplicate releases. Keep the same application ID and organization signing key for every release. Do not distribute debug APKs as updates.
 

@@ -60,7 +60,7 @@ class CallerRegionNotificationTest {
     }
 
     @Test
-    fun notificationIsPrivateAndContainsOnlyRegionInformation() {
+    fun lockScreenNotificationShowsRegionWithoutPhoneNumber() {
         manager.createNotificationChannel(
             NotificationChannel(
                 CallerRegionNotification.CHANNEL_ID,
@@ -71,7 +71,11 @@ class CallerRegionNotificationTest {
         val region = CallerRegion("0755123", "广东省", "深圳市", "中国联通", "")
         val notification = CallerRegionNotification.build(context, region)
 
-        assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
+        assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
+        assertNotNull(notification.publicVersion)
+        assertEquals("来电归属地", notification.publicVersion!!.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("广东省 · 深圳市 · 中国联通", notification.publicVersion!!.extras.getString(Notification.EXTRA_TEXT))
+        assertFalse(notification.publicVersion!!.extras.getString(Notification.EXTRA_TEXT)!!.contains("0755123"))
         assertEquals(Notification.CATEGORY_CALL, notification.category)
         assertEquals("来电归属地", notification.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("广东省 · 深圳市 · 中国联通", notification.extras.getString(Notification.EXTRA_TEXT))
