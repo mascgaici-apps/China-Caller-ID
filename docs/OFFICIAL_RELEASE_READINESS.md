@@ -32,7 +32,7 @@ This document is the release gate for the first public/stable release. A green C
 ### A. Source and build integrity
 
 - [x] Unit tests pass for Debug and Release variants in CI run `49214286178`.
-- [x] Lint passes for Debug and Release variants in CI run `49210984544`.
+- [x] Lint passes for Debug and Release variants in CI run `49214286178`.
 - [x] Release APK builds with the organization signing key.
 - [x] APK signature certificate SHA-256 matches `signing/release-certificate.sha256` in CI.
 - [x] APK package is `com.chinacallerid`; version metadata is `0.5.1` / `15`.
