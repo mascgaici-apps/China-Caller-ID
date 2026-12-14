@@ -91,11 +91,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RUN_JSON="$(gh run view "$APPROVED_CI_RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha,headBranch,event,conclusion)"
-          test "$(jq -r '.headSha' <<< "$RUN_JSON")" = "$APPROVED_COMMIT_SHA"
-          test "$(jq -r '.headBranch' <<< "$RUN_JSON")" = "main"
+          RUN_JSON="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$APPROVED_CI_RUN_ID")"
+          test "$(jq -r '.head_sha' <<< "$RUN_JSON")" = "$APPROVED_COMMIT_SHA"
+          test "$(jq -r '.head_branch' <<< "$RUN_JSON")" = "main"
           test "$(jq -r '.event' <<< "$RUN_JSON")" = "push"
           test "$(jq -r '.conclusion' <<< "$RUN_JSON")" = "success"
+          # This repository's Android CI workflow ID. Do not accept an unrelated
+          # successful workflow that happens to have an artifact with the same name.
+          test "$(jq -r '.workflow_id' <<< "$RUN_JSON")" = "450668883"
+          test "$(jq -r '.head_repository.full_name' <<< "$RUN_JSON")" = "$GITHUB_REPOSITORY"
 
       - name: Download the exact signed APK from the approved CI run
         env:
