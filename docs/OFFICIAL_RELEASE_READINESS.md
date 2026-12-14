@@ -102,7 +102,7 @@ Primary device: Samsung Galaxy Z Flip5 SM-F731N, Android 16 / One UI 8.5.
 
 ## Current blockers
 
-1. Source-level review of permissions and exported components is partially complete. SystemUI remains in the accessibility package allowlist because Samsung may host locked/cover incoming-call UI there; the current service enumerates all accessible windows on all displays and then filters by package, so unrelated SystemUI surfaces may still be traversed. Do not narrow this blindly: first obtain Samsung lock-screen/cover-call window evidence, then add a tested window-type or call-state restriction. Diagnostic report text and legacy-field cleanup are implemented; complete the remaining export-path review and update URL validation.
+1. Source-level review of permissions and exported components is partially complete. SystemUI remains in the accessibility package allowlist because Samsung may host locked/cover incoming-call UI there; the current service enumerates all accessible windows on all displays and then filters by package, so unrelated SystemUI surfaces may still be traversed. The in-app consent text and privacy draft now disclose this scope accurately. Do not narrow this blindly: first obtain Samsung lock-screen/cover-call window evidence, then add a tested window-type or call-state restriction. Diagnostic report text and legacy-field cleanup are implemented; complete the remaining export-path review and update URL validation.
 2. Real-device acceptance on SM-F731N has not been recorded for the current candidate.
 3. The Samsung native dialer/phone-settings integration probe result is still required before making any system-integration claim.
 4. Public hotline records cover only a small, explicit set of published customer-service numbers.
