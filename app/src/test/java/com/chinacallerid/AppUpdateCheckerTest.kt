@@ -24,6 +24,7 @@ class AppUpdateCheckerTest {
         assertEquals("0.3.0", release.versionName)
         assertEquals("China Caller ID 0.3.0", release.title)
         assertEquals("https://github.com/mascgaici-apps/China-Caller-ID/releases/download/v0.3.0/china-caller-id.apk", release.apkUrl)
+        assertEquals("a".repeat(64), release.apkSha256)
         assertEquals("修复与改进", release.notes)
     }
 
@@ -107,6 +108,7 @@ class AppUpdateCheckerTest {
             "name":"china-caller-id.apk",
             "browser_download_url":"https://github.com/mascgaici-apps/China-Caller-ID/releases/download/v0.3.0/china-caller-id.apk",
             "content_type":"application/vnd.android.package-archive",
+            "digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "size":123456
           }]
         }
