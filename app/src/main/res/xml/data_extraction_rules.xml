@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="caller_region_overlay_diagnostics.xml" />
+        <exclude domain="sharedpref" path="caller_id_update.xml" />
+        <exclude domain="database" path="caller_regions.db" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="caller_region_overlay_diagnostics.xml" />
+        <exclude domain="sharedpref" path="caller_id_update.xml" />
+        <exclude domain="database" path="caller_regions.db" />
+    </device-transfer>
+</data-extraction-rules>
